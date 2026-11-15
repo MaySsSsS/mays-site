@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { formatMinutes, useSocialSnapshot } from "@/lib/social-client";
 
@@ -14,6 +14,7 @@ import styles from "@/styles/game/playstationHome.module.css";
 export function PlayStationHome() {
   const { snapshot, loading, error } = useSocialSnapshot("psn");
   const [activeIndex, setActiveIndex] = useState(0);
+  const railRef = useRef<HTMLDivElement | null>(null);
 
   const games = snapshot?.games ?? [];
   const total = games.length;
@@ -35,8 +36,19 @@ export function PlayStationHome() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
+
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [total]);
+
+  // 选中项变化时把它滚到可视区中间：否则键盘切到后面的游戏时，
+  // 图标和名称都在视口外，看起来像「没反应」。
+  useEffect(() => {
+    const rail = railRef.current;
+    const card = rail?.children[activeIndex] as HTMLElement | undefined;
+    if (!rail || !card) return;
+    const left = card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2;
+    rail.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+  }, [activeIndex, games.length]);
 
   const recent = games[0];
 
@@ -55,7 +67,7 @@ export function PlayStationHome() {
       <div className={styles.shade} aria-hidden="true" />
 
       <div className={styles.content}>
-        <div className={styles.rail} role="group" aria-label="游戏">
+        <div className={styles.rail} role="group" aria-label="游戏" ref={railRef}>
           {total > 0
             ? games.map((game, index) => {
                 const selected = index === activeIndex;

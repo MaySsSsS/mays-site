@@ -170,6 +170,9 @@
   position: absolute;
   top: calc(var(--rail-top) + var(--tile) + 10px);
   /* 标题与时长一律完整显示：不截断、不省略，超出宽度就换行 */
+  /* 绝对定位在横向滚动容器里时，可用宽度会被“可视区 - left”压得很窄，
+     不显式给 max-content 就会把标题挤成一列单字 */
+  width: max-content;
   max-width: min(30ch, 46vw);
   font-size: clamp(0.85rem, 1.05vw, 1rem);
   line-height: 1.3;
@@ -183,9 +186,6 @@
 
 /* 末尾几个图标：名称排在放大图标左侧，右对齐 */
 .tileLabelEnd {
-  /* 向左排时不能依赖 shrink-to-fit（右侧剩余宽度很小会把文字挤成一列），
-     用 max-content 让盒子按文字实际宽度、再由 max-width 控制换行 */
-  width: max-content;
   text-align: right;
 }
 
