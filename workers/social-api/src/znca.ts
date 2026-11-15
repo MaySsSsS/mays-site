@@ -17,6 +17,11 @@ export const ZNCA_AUTH_DEFAULT_URL = "https://nxapi-auth.fancy.org.uk";
 export const ZNCA_DEFAULT_CLIENT_ID = "9VRDw-ME5hNrF8lkLJePVA";
 const ZNCA_SCOPE = "ca:gf ca:er ca:dr";
 const USER_AGENT = "mays-site/1.0 (+https://linkmays.com)";
+/** 与我们声明的 NSO 客户端版本配对；nxapi 用它挑选后端 worker */
+const ZNCA_VERSION = "3.6.0";
+const ZNCA_PLATFORM = "Android";
+/** nxapi 的接口兼容标记（NXAPI_ZNCA_API_COMPATIBILITY_VERSION） */
+const ZNCA_CLIENT_VERSION = "d8fAZDPzwimzQ7c6";
 /** 令牌提前一分钟续期，避免临界过期 */
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -52,6 +57,19 @@ function apiBase(config: ZncaConfig): string {
 
 function authBase(config: ZncaConfig): string {
   return (config.authUrl ?? ZNCA_AUTH_DEFAULT_URL).replace(/\/$/, "");
+}
+
+/** 三个 znca 端点都要带这套版本头，否则会拿到 406 unsupported_version。 */
+function zncaHeaders(authToken: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    Authorization: `Bearer ${authToken}`,
+    "User-Agent": USER_AGENT,
+    "X-znca-Client-Version": ZNCA_CLIENT_VERSION,
+    "X-znca-Platform": ZNCA_PLATFORM,
+    "X-znca-Version": ZNCA_VERSION,
+  };
 }
 
 function classify(status: number): "needs_relogin" | "retryable" | "fatal" {
@@ -106,12 +124,7 @@ async function zncaPost<T>(config: ZncaConfig, path: string, body: unknown): Pro
     const token = await accessToken(config);
     const response = await fetch(`${apiBase(config)}${path}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        "User-Agent": USER_AGENT,
-      },
+      headers: zncaHeaders(token),
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -133,8 +146,23 @@ async function zncaPost<T>(config: ZncaConfig, path: string, body: unknown): Pro
 }
 
 function base64ToBytes(value: string): Uint8Array {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(normalized + "=".repeat((4 - (normalized.length % 4)) % 4));
+  if (typeof value !== "string") {
+    throw new SocialApiError(
+      `期望 base64 字符串，实际是 ${typeof value}：${JSON.stringify(value).slice(0, 80)}`,
+      "fatal",
+    );
+  }
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  let binary: string;
+  try {
+    binary = atob(padded);
+  } catch {
+    throw new SocialApiError(
+      `base64 解码失败：长度 ${value.length}，片段 ${JSON.stringify(value.slice(0, 40))}`,
+      "fatal",
+    );
+  }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
@@ -176,6 +204,8 @@ export async function encryptCoralRequest(
 ): Promise<Uint8Array> {
   const result = await zncaPost<{ data?: string }>(config, "/encrypt-request", { url, token, data });
   if (!result.data) throw new SocialApiError("加密请求没有返回数据", "retryable");
+  // 服务在请求未真正加密时会直接把明文回传，这里兼容两种情况
+  if (result.data.trimStart().startsWith("{")) return new TextEncoder().encode(result.data);
   return base64ToBytes(result.data);
 }
 
@@ -188,6 +218,8 @@ export async function decryptCoralResponse(
     data: bytesToBase64(data),
   });
   if (!result.data) throw new SocialApiError("解密响应没有返回数据", "retryable");
+  // coral 有时直接回明文：此时服务把明文原样放在 data 里
+  if (result.data.trimStart().startsWith("{")) return result.data;
   return new TextDecoder().decode(base64ToBytes(result.data));
 }
 
@@ -225,12 +257,7 @@ export async function probeZnca(config: ZncaConfig): Promise<ZncaProbe[]> {
     const token = await accessToken(config);
     const response = await fetch(`${apiBase(config)}/encrypt-request`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        "User-Agent": USER_AGENT,
-      },
+      headers: zncaHeaders(token),
       body: JSON.stringify({}),
       signal: AbortSignal.timeout(15_000),
     });
@@ -241,12 +268,7 @@ export async function probeZnca(config: ZncaConfig): Promise<ZncaProbe[]> {
     const token = await accessToken(config);
     const response = await fetch(`${apiBase(config)}/decrypt-response`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        "User-Agent": USER_AGENT,
-      },
+      headers: zncaHeaders(token),
       body: JSON.stringify({}),
       signal: AbortSignal.timeout(15_000),
     });
