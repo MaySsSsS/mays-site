@@ -275,32 +275,6 @@
   height: 28px;
 }
 
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #303030;
-  font-size: 0.875rem;
-}
-
-.keycap {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: #303030;
-  color: #f7f7f7;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
 @media (max-width: 1023px) {
   .dock {
     justify-content: flex-start;
@@ -377,15 +351,7 @@
     display: none;
   }
 
-  .keycap {
-    width: 26px;
-    height: 26px;
-  }
-
-  .control {
-    font-size: 0.75rem;
-  }
-}
+    }
 /* 数据加载中的空槽位 */
 .emptySlot {
   width: clamp(148px, 16.5vw, 232px);

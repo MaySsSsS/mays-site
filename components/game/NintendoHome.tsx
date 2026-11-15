@@ -234,16 +234,6 @@ export function NintendoHome() {
 
       <footer className={styles.footer}>
         <ConsoleGlyph />
-        <div className={styles.controls}>
-          <span className={styles.control}>
-            <span className={styles.keycap}>+</span>
-            Options
-          </span>
-          <span className={styles.control}>
-            <span className={styles.keycap}>A</span>
-            OK
-          </span>
-        </div>
       </footer>
     </div>
   );

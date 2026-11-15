@@ -76,7 +76,7 @@ test("主界面复刻不渲染说明性标题、统计与提示文案", () => {
 test("主界面保留游戏机本体结构：图标行与选中态", () => {
   const nintendo = read("components/game/NintendoHome.tsx");
   assert.ok(nintendo.includes("styles.dock"), "Switch 主界面需要底部系统图标栏");
-  assert.ok(nintendo.includes("keycap"), "Switch 主界面需要手柄键位提示");
+  assert.ok(!nintendo.includes("keycap"), "Switch 主界面不要保留无法实现的键位提示");
   assert.ok(nintendo.includes("tileActive"), "Switch 主界面需要选中态");
   assert.ok(nintendo.includes("styles.info"), "Switch 主界面需要选中游戏的浮层信息");
   assert.ok(nintendo.includes("infoTitle"), "Switch 浮层信息需要显示游戏名");
@@ -85,6 +85,8 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   assert.ok(playstation.includes("styles.rail"), "PS5 主界面需要顶部游戏卡片行");
   assert.ok(playstation.includes("cardActive"), "PS5 主界面需要卡片选中态");
   assert.ok(playstation.includes("backdropActive"), "PS5 主界面需要背景联动");
+  assert.ok(!playstation.includes("开始游玩"), "PS5 主界面不要保留无法实现的启动按钮");
+  assert.ok(!playstation.includes("styles.more"), "PS5 主界面不要保留无法实现的更多按钮");
 });
 test("PS5 右侧面板展示真实游玩统计", () => {
   const home = read("components/game/PlayStationHome.tsx");

@@ -6,18 +6,6 @@ import { formatMinutes, useSocialSnapshot } from "@/lib/social-client";
 
 import styles from "@/styles/game/playstationHome.module.css";
 
-function CrossIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M18 6L6 18M6 6l12 12"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 /**
  * PS5 主界面复刻：背景随选中游戏切换，顶部是游戏卡片行，底部是信息与统计。
@@ -105,16 +93,6 @@ export function PlayStationHome() {
             ) : (
               <p className={styles.gameTitle}>{loading ? "读取游玩记录…" : "还没有游玩记录"}</p>
             )}
-
-            <div className={styles.actions}>
-              <button type="button" className={styles.play}>
-                <CrossIcon />
-                开始游玩
-              </button>
-              <button type="button" className={styles.more} aria-label="更多选项">
-                ···
-              </button>
-            </div>
 
             {error ? <p className={styles.notice}>暂时读不到游玩记录：{error}</p> : null}
           </div>

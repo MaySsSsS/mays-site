@@ -148,67 +148,6 @@
   max-width: min(560px, 62vw);
 }
 
-.logo {
-  display: block;
-  width: auto;
-  max-width: clamp(220px, 26vw, 380px);
-  max-height: clamp(58px, 9vh, 130px);
-  object-fit: contain;
-  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.6));
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.play {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px clamp(18px, 1.8vw, 26px);
-  border: 0;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  color: #000000;
-  font-family: var(--font-ui);
-  font-size: clamp(12px, 0.95vw, 13px);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition:
-    background 200ms ease,
-    transform 200ms ease;
-}
-
-.play:hover {
-  background: #ffffff;
-  transform: scale(1.03);
-}
-
-.more {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-  color: #ffffff;
-  font-size: 0.95rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 200ms ease;
-}
-
-.more:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
 .dots {
   display: flex;
   align-items: center;
@@ -254,16 +193,7 @@
     max-width: 72vw;
   }
 
-  .logo {
-    max-width: 62vw;
-    max-height: 56px;
-  }
-
-  .more {
-    width: 34px;
-    height: 34px;
-  }
-}
+    }
 /* ── 玻璃面板：好友 / 等级与奖杯 / 派对 ── */
 .side {
   display: flex;
@@ -621,10 +551,7 @@
     max-width: 52vw;
   }
 
-  .logo {
-    max-width: 42vw;
   }
-}
 
 @media (max-width: 760px) {
   .partyPanel {
