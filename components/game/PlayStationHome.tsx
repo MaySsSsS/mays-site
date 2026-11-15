@@ -71,29 +71,36 @@ export function PlayStationHome() {
                   >
                     <span
                       className={styles.cardArt}
-                      style={{ backgroundImage: `url(${game.bannerUrl ?? game.imageUrl ?? ""})` }}
+                      style={{ backgroundImage: `url(${game.imageUrl ?? game.bannerUrl ?? ""})` }}
                     />
                   </button>
                 );
               })
-            : Array.from({ length: loading ? 5 : 1 }, (_, index) => (
+            : Array.from({ length: loading ? 7 : 1 }, (_, index) => (
                 <span key={index} className={styles.cardPlaceholder} aria-hidden="true" />
               ))}
+
+          {active ? (
+            <span
+              className={styles.tileLabel}
+              style={{
+                left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) + var(--tile) * (1 + var(--tile-scale)) / 2)`,
+              }}
+            >
+              {active.name}
+              <span className={styles.tileMeta}>{formatMinutes(active.minutes)}</span>
+            </span>
+          ) : (
+            <span className={styles.tileEmpty}>
+              {loading ? "读取游玩记录…" : "还没有游玩记录"}
+            </span>
+          )}
         </div>
 
         <div className={styles.spacer} />
 
         <div className={styles.bottom}>
           <div className={styles.info}>
-            {active ? (
-              <>
-                <p className={styles.gameTitle}>{active.name}</p>
-                <p className={styles.gameMeta}>{formatMinutes(active.minutes)}</p>
-              </>
-            ) : (
-              <p className={styles.gameTitle}>{loading ? "读取游玩记录…" : "还没有游玩记录"}</p>
-            )}
-
             {error ? <p className={styles.notice}>暂时读不到游玩记录：{error}</p> : null}
           </div>
 
