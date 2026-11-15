@@ -327,12 +327,19 @@ async function fetchStoreHistory(tokens: StoreTokens, locale: string): Promise<S
  * 全量历史游玩记录（Nintendo Store App 的 Play Activity）。
  * 同一款游戏在多个平台出现时按标题合并分钟数：页面要的是「这款游戏一共玩了多久」。
  */
+export async function storePlayHistories(
+  sessionToken: string,
+  locale: string = STORE_DEFAULT_LOCALE,
+): Promise<StorePlayHistory> {
+  const tokens = await storeTokens(sessionToken);
+  return fetchStoreHistory(tokens, locale);
+}
+
 export async function storePlayGames(
   sessionToken: string,
   locale: string = STORE_DEFAULT_LOCALE,
 ): Promise<SocialGame[]> {
-  const tokens = await storeTokens(sessionToken);
-  const history = await fetchStoreHistory(tokens, locale);
+  const history = await storePlayHistories(sessionToken, locale);
   const merged = new Map<string, { title: StoreTitle; minutes: number; lastPlayedAt: string | null }>();
 
   for (const title of history.playHistories ?? []) {
@@ -457,7 +464,15 @@ export interface NintendoDiagnostics {
   coral: { ok: boolean; nsaId?: string; error?: string };
   playLog: { count: number; totalMinutes: number; sample: string[]; raw: string[] };
   /** Nintendo Store App 的全量 Play Activity（首选数据源） */
-  store: { ok: boolean; count: number; totalMinutes: number; sample: string[]; error?: string };
+  store: {
+    ok: boolean;
+    count: number;
+    totalMinutes: number;
+    sample: string[];
+    /** 原始条目（未合并）：name | platform | minutes，用来核对有没有重复计数 */
+    raw: string[];
+    error?: string;
+  };
   /** id_token 的声明（不含令牌本身），用于确认换出来的令牌对不对 */
   idTokenClaims: { aud: string | null; iss: string | null; exp: number | null; sub: string | null };
   /** 把 f 服务的几种请求形态都打一遍的结果 */
@@ -503,7 +518,7 @@ export async function nintendoDiagnostics(
     nickname: account.nickname ?? null,
     coral: { ok: false },
     playLog: { count: 0, totalMinutes: 0, sample: [], raw: [] },
-    store: { ok: false, count: 0, totalMinutes: 0, sample: [] },
+    store: { ok: false, count: 0, totalMinutes: 0, sample: [], raw: [] },
     idTokenClaims: readIdTokenClaims(tokens.idToken),
     zncaProbes: await probeZnca(zncaConfig),
   };
@@ -513,11 +528,18 @@ export async function nintendoDiagnostics(
       throw new SocialApiError("没有 Store 客户端 token：全量历史读不到，只能给最近 20 款", "fatal");
     }
     const storeGames = await storePlayGames(sessions.storeSessionToken, account.language ?? STORE_DEFAULT_LOCALE);
+    const history = await storePlayHistories(
+      sessions.storeSessionToken,
+      account.language ?? STORE_DEFAULT_LOCALE,
+    );
     result.store = {
       ok: true,
       count: storeGames.length,
       totalMinutes: storeGames.reduce((sum, game) => sum + game.minutes, 0),
       sample: storeGames.slice(0, 5).map((game) => `${game.name} ${game.minutes}m`),
+      raw: (history.playHistories ?? []).map(
+        (t) => `${t.titleName ?? "(无标题)"} | ${t.platform ?? t.deviceType ?? "-"} | ${t.totalPlayedMinutes ?? 0}`,
+      ),
     };
   } catch (error) {
     result.store = {
@@ -525,6 +547,7 @@ export async function nintendoDiagnostics(
       count: 0,
       totalMinutes: 0,
       sample: [],
+      raw: [],
       error: error instanceof Error ? error.message : String(error),
     };
   }
