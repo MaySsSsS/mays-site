@@ -1,5 +1,5 @@
 import { classifyErrorBody, classifyHttpStatus, parseIsoDurationMinutes } from "./parse.js";
-import type { PsnTokens, SocialGame, SocialSnapshot } from "./types.js";
+import type { PsnTokens, SocialGame, SocialSnapshot, SocialTrophy } from "./types.js";
 
 const AUTH_BASE = "https://ca.account.sony.com/api/authz/v3/oauth";
 const API_BASE = "https://m.np.playstation.com/api";
@@ -157,6 +157,54 @@ interface PsnProfile {
   personalDetail?: { profilePictures?: { size?: string; url?: string }[] };
 }
 
+
+/** 奖杯题名和游戏库名字有细微差异（引号、™、全角符号），统一后再匹配。 */
+function normaliseTitleName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`´]/g, "'")
+    .replace(/[\u2122\u00ae\u00a9]/g, "")
+    .replace(/[\u3000]/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function toTrophy(title: PsnTrophyTitle): SocialTrophy | null {
+  const defined = title.definedTrophies ?? {};
+  const earned = title.earnedTrophies ?? {};
+  const total = (defined.bronze ?? 0) + (defined.silver ?? 0) + (defined.gold ?? 0) + (defined.platinum ?? 0);
+  if (total === 0) return null;
+  const earnedTotal = (earned.bronze ?? 0) + (earned.silver ?? 0) + (earned.gold ?? 0) + (earned.platinum ?? 0);
+  return {
+    earned: earnedTotal,
+    total,
+    platinum: earned.platinum ?? 0,
+    gold: earned.gold ?? 0,
+    silver: earned.silver ?? 0,
+    bronze: earned.bronze ?? 0,
+    progress: Math.round(title.progress ?? (earnedTotal / total) * 100),
+  };
+}
+
+/** 拉取账号下所有游戏的奖杯汇总（分页），按归一化名字建索引。 */
+export async function psnTrophyMap(accessToken: string): Promise<Map<string, SocialTrophy>> {
+  const map = new Map<string, SocialTrophy>();
+  let offset = 0;
+  for (let page = 0; page < 20; page += 1) {
+    const data = await psnGet(accessToken, `/trophy/v1/users/me/trophyTitles?limit=${PAGE_SIZE}&offset=${offset}`);
+    const titles = (data.trophyTitles as PsnTrophyTitle[] | undefined) ?? [];
+    for (const title of titles) {
+      const name = title.trophyTitleName;
+      const trophy = toTrophy(title);
+      if (!name || !trophy) continue;
+      map.set(normaliseTitleName(name), trophy);
+    }
+    const total = Number(data.totalItemCount ?? 0);
+    offset += titles.length;
+    if (titles.length === 0 || offset >= total) break;
+  }
+  return map;
+}
+
 /** 拉取个人资料 + 全部已玩游戏（含 playDuration 游玩时长）。 */
 export async function psnSnapshot(accessToken: string): Promise<SocialSnapshot> {
   const accountId = accountIdFromToken(accessToken);
@@ -184,6 +232,12 @@ export async function psnSnapshot(accessToken: string): Promise<SocialSnapshot> 
     const total = Number(data.totalItemCount ?? 0);
     offset += titles.length;
     if (titles.length === 0 || offset >= total) break;
+  }
+
+  // 奖杯匹配失败不影响主流程（PSN 偶尔 5xx）
+  const trophies = await psnTrophyMap(accessToken).catch(() => new Map<string, SocialTrophy>());
+  for (const game of games) {
+    game.trophy = trophies.get(normaliseTitleName(game.name)) ?? null;
   }
 
   const sorted = games.sort((a, b) => b.minutes - a.minutes);

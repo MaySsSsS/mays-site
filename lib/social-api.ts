@@ -33,6 +33,17 @@ export type SocialPlatform = "psn" | "nintendo";
 
 export type SocialPlatformState = "ok" | "needs_relogin" | "error" | "unlinked";
 
+/** 单个游戏的奖杯进度（只有 PSN 提供） */
+export interface SocialTrophy {
+  earned: number;
+  total: number;
+  platinum: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  progress: number;
+}
+
 export interface SocialGame {
   id: string;
   name: string;
@@ -40,6 +51,7 @@ export interface SocialGame {
   bannerUrl: string | null;
   minutes: number;
   lastPlayedAt: string | null;
+  trophy?: SocialTrophy | null;
 }
 
 export interface SocialProfile {

@@ -353,6 +353,79 @@
   }
 }
 
+.trophy {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.trophyHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.trophyTitle {
+  color: #9db0c9;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.trophyValue {
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.trophyPercent {
+  margin-left: auto;
+  color: #6bb8ff;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.trophyBar {
+  position: relative;
+  height: 3px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.trophyBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0070d1, #00d4ff);
+  transition: width 260ms ease;
+}
+
+.trophyCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+
+.trophyCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9db0c9;
+  font-size: 0.62rem;
+}
+
+.trophyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
 .statFoot {
   margin: 12px 0 0;
   font-size: 0.74rem;

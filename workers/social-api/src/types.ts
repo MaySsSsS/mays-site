@@ -1,5 +1,17 @@
 export type Platform = "psn" | "nintendo";
 
+/** 单个游戏的奖杯进度（PSN 有，任天堂没有） */
+export interface SocialTrophy {
+  earned: number;
+  total: number;
+  platinum: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  /** 完成度百分比（PSN 直接给 0-100） */
+  progress: number;
+}
+
 export interface SocialGame {
   id: string;
   name: string;
@@ -9,6 +21,8 @@ export interface SocialGame {
   bannerUrl: string | null;
   minutes: number;
   lastPlayedAt: string | null;
+  /** 有奖杯系统且能匹配上时才给，否则为 null */
+  trophy?: SocialTrophy | null;
 }
 
 export interface SocialProfile {

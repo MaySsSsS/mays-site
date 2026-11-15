@@ -146,6 +146,39 @@ export function PlayStationHome() {
                   <span className={styles.statValue}>{loading ? "—" : (snapshot?.gameCount ?? 0)}</span>
                 </div>
               </div>
+              {active?.trophy ? (
+                <div className={styles.trophy}>
+                  <div className={styles.trophyHead}>
+                    <span className={styles.trophyTitle}>獎盃</span>
+                    <span className={styles.trophyValue}>
+                      {active.trophy.earned}/{active.trophy.total}
+                    </span>
+                    <span className={styles.trophyPercent}>{active.trophy.progress}%</span>
+                  </div>
+                  <div className={styles.trophyBar}>
+                    <span style={{ width: `${active.trophy.progress}%` }} />
+                  </div>
+                  <div className={styles.trophyCounts}>
+                    <span className={styles.trophyCount}>
+                      <span className={styles.trophyDot} style={{ background: "#c9d3e0" }} />
+                      白金 {active.trophy.platinum}
+                    </span>
+                    <span className={styles.trophyCount}>
+                      <span className={styles.trophyDot} style={{ background: "#ffcf5c" }} />
+                      金 {active.trophy.gold}
+                    </span>
+                    <span className={styles.trophyCount}>
+                      <span className={styles.trophyDot} style={{ background: "#cfd8e6" }} />
+                      銀 {active.trophy.silver}
+                    </span>
+                    <span className={styles.trophyCount}>
+                      <span className={styles.trophyDot} style={{ background: "#d98a54" }} />
+                      銅 {active.trophy.bronze}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+
               {recent ? (
                 <p className={styles.statFoot}>
                   最近游玩 <span>{recent.name}</span>

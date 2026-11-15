@@ -113,7 +113,19 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   const psCss = read("styles/game/playstationHome.module.css");
   assert.ok(!/text-overflow:\s*ellipsis/.test(psCss), "标题与时长不能被省略号截断");
   assert.ok(psCss.includes(".tileLabelEnd"), "末尾图标的名称要排在放大图标左侧");
+  assert.ok(playstation.includes("active?.trophy"), "选中有奖杯的游戏时面板要展示奖杯进度");
+  assert.ok(psCss.includes(".trophyBar"), "奖杯进度需要进度条");
+  assert.ok(playstation.includes("白金") && playstation.includes("銅"), "奖杯要显示白金/金/銀/銅数量");
 });
+test("PSN 快照合并奖杯进度", () => {
+  const psn = read("workers/social-api/src/psn.ts");
+  assert.ok(psn.includes("psnTrophyMap"), "PSN 采集要拉取奖杯汇总");
+  assert.ok(psn.includes("/trophy/v1/users/me/trophyTitles"), "奖杯来自 trophyTitles 接口");
+  assert.ok(psn.includes("normaliseTitleName"), "奖杯题名与游戏名要做归一化匹配");
+  const types = read("workers/social-api/src/types.ts");
+  assert.ok(types.includes("SocialTrophy"), "快照类型要包含奖杯结构");
+});
+
 test("PS5 右侧面板展示真实游玩统计", () => {
   const home = read("components/game/PlayStationHome.tsx");
 
