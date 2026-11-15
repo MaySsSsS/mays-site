@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 
+import { useSocialSnapshot } from "@/lib/social-client";
+
 import { PlatformAvatar } from "./PlatformAvatar";
 import styles from "@/styles/game/nintendoShell.module.css";
 
 export function NintendoShell({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { snapshot } = useSocialSnapshot("nintendo");
   const [currentTime, setCurrentTime] = useState("");
 
   useEffect(() => {
@@ -26,7 +29,8 @@ export function NintendoShell({ children }: Readonly<{ children: React.ReactNode
       <header className={styles.topBar}>
         <PlatformAvatar
           platform="nintendoswitch"
-          name="Mays"
+          name={snapshot?.profile?.name ?? "Mays"}
+          avatarUrl={snapshot?.profile?.avatarUrl}
           subtitle="NINTENDO SWITCH"
           variant="compact"
         />

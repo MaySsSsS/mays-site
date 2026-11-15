@@ -357,3 +357,8 @@
     right: -0.3rem;
   }
 }
+/* Switch 页是浅色底：占位字母用深色，默认的深底白字在这里会变成一团黑 */
+.skinNintendo .monogram {
+  background: #d8d8d8;
+  color: #303030;
+}

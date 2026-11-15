@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 
+import { useSocialSnapshot } from "@/lib/social-client";
+
 import { PlatformAvatar } from "./PlatformAvatar";
 import styles from "@/styles/game/playstationShell.module.css";
 
 export function PlayStationShell({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { snapshot } = useSocialSnapshot("psn");
   const [currentTime, setCurrentTime] = useState("");
 
   useEffect(() => {
@@ -30,7 +33,8 @@ export function PlayStationShell({ children }: Readonly<{ children: React.ReactN
         <time className={styles.clock}>{currentTime}</time>
         <PlatformAvatar
           platform="playstation"
-          name="Mays"
+          name={snapshot?.profile?.name ?? "Mays"}
+          avatarUrl={snapshot?.profile?.avatarUrl}
           subtitle="PLAYSTATION 5"
           variant="compact"
           align="end"

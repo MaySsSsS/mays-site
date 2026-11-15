@@ -205,7 +205,8 @@
 .info {
   position: absolute;
   left: clamp(16px, 2.4vw, 32px);
-  bottom: clamp(76px, 9vh, 96px);
+  /* 底部工具栏高约 96px，信息卡要停在它上方，避免压住 Home 图标 */
+  bottom: clamp(182px, 21vh, 208px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -384,4 +385,40 @@
   .control {
     font-size: 0.75rem;
   }
+}
+/* 数据加载中的空槽位 */
+.emptySlot {
+  width: clamp(148px, 16.5vw, 232px);
+  aspect-ratio: 1;
+  border-radius: 9px;
+  border: 2px solid rgba(0, 0, 0, 0.06);
+  background: linear-gradient(160deg, #f7f7f7, #e6e6e6);
+  flex: none;
+}
+
+/* 没有封面时的首字母占位 */
+.tileFallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #dcdcdc, #c8c8c8);
+  color: #4a4a4a;
+  font-size: clamp(28px, 3.2vw, 44px);
+  font-weight: 600;
+}
+
+/* 取数失败时的提示（正常情况下不出现） */
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(clamp(10px, 2vh, 22px) + 74px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  color: #6b6b6b;
+  font-size: 0.78rem;
 }

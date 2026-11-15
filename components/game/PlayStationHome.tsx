@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PlatformLogo } from "@/components/game/PlatformLogo";
-import { FriendsPanel, PartyPanel, TrophyPanel } from "@/components/game/PlayStationPanels";
-import { PLAYSTATION_DEMO_GAMES } from "@/lib/demo-games";
+import { formatMinutes, useSocialSnapshot } from "@/lib/social-client";
 
 import styles from "@/styles/game/playstationHome.module.css";
 
@@ -21,11 +19,17 @@ function CrossIcon() {
   );
 }
 
+/**
+ * PS5 主界面复刻：背景随选中游戏切换，顶部是游戏卡片行，底部是信息与统计。
+ * 数据来自 social-api 的 PSN 快照（游玩时长与游戏信息）。
+ */
 export function PlayStationHome() {
+  const { snapshot, loading, error } = useSocialSnapshot("psn");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const total = PLAYSTATION_DEMO_GAMES.length;
-  const active = PLAYSTATION_DEMO_GAMES[activeIndex] ?? PLAYSTATION_DEMO_GAMES[0];
+  const games = snapshot?.games ?? [];
+  const total = games.length;
+  const active = total > 0 ? games[Math.min(activeIndex, total - 1)] : null;
 
   useEffect(() => {
     if (total === 0) {
@@ -46,45 +50,47 @@ export function PlayStationHome() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [total]);
 
+  const recent = games[0];
+
   return (
-    <div
-      className={styles.home}
-      style={{ "--ps-accent": active?.accent ?? "#2f6bff" } as React.CSSProperties}
-    >
+    <div className={styles.home}>
       <div className={styles.backdrops} aria-hidden="true">
-        {PLAYSTATION_DEMO_GAMES.map((game, index) => (
+        {games.map((game, index) => (
           <div
             key={game.id}
             className={index === activeIndex ? styles.backdropActive : styles.backdrop}
-            style={{ backgroundImage: `url(${game.banner})` }}
+            style={{ backgroundImage: `url(${game.bannerUrl ?? game.imageUrl ?? ""})` }}
           />
         ))}
       </div>
 
       <div className={styles.shade} aria-hidden="true" />
-      <div className={styles.glow} aria-hidden="true" />
 
       <div className={styles.content}>
         <div className={styles.rail} role="group" aria-label="游戏">
-          {PLAYSTATION_DEMO_GAMES.map((game, index) => {
-            const selected = index === activeIndex;
+          {total > 0
+            ? games.map((game, index) => {
+                const selected = index === activeIndex;
 
-            return (
-              <button
-                key={game.id}
-                type="button"
-                className={`${styles.card} ${selected ? styles.cardActive : ""}`}
-                onClick={() => setActiveIndex(index)}
-                aria-pressed={selected}
-                aria-label={game.title}
-              >
-                <span
-                  className={styles.cardArt}
-                  style={{ backgroundImage: `url(${game.banner})` }}
-                />
-              </button>
-            );
-          })}
+                return (
+                  <button
+                    key={game.id}
+                    type="button"
+                    className={`${styles.card} ${selected ? styles.cardActive : ""}`}
+                    onClick={() => setActiveIndex(index)}
+                    aria-pressed={selected}
+                    aria-label={game.name}
+                  >
+                    <span
+                      className={styles.cardArt}
+                      style={{ backgroundImage: `url(${game.bannerUrl ?? game.imageUrl ?? ""})` }}
+                    />
+                  </button>
+                );
+              })
+            : Array.from({ length: loading ? 5 : 1 }, (_, index) => (
+                <span key={index} className={styles.cardPlaceholder} aria-hidden="true" />
+              ))}
         </div>
 
         <div className={styles.spacer} />
@@ -92,13 +98,13 @@ export function PlayStationHome() {
         <div className={styles.bottom}>
           <div className={styles.info}>
             {active ? (
-              <PlatformLogo
-                key={active.id}
-                className={styles.logo}
-                src={active.logo}
-                alt={active.title}
-              />
-            ) : null}
+              <>
+                <p className={styles.gameTitle}>{active.name}</p>
+                <p className={styles.gameMeta}>{formatMinutes(active.minutes)}</p>
+              </>
+            ) : (
+              <p className={styles.gameTitle}>{loading ? "读取游玩记录…" : "还没有游玩记录"}</p>
+            )}
 
             <div className={styles.actions}>
               <button type="button" className={styles.play}>
@@ -110,21 +116,37 @@ export function PlayStationHome() {
               </button>
             </div>
 
-            <PartyPanel />
+            {error ? <p className={styles.notice}>暂时读不到游玩记录：{error}</p> : null}
           </div>
 
           <div className={styles.side}>
-            <FriendsPanel />
-            <TrophyPanel />
+            <section className={styles.panel} aria-label="游玩统计">
+              <p className={styles.panelTitle}>游玩记录</p>
+              <div className={styles.statsGrid}>
+                <div className={styles.statCell}>
+                  <span className={styles.statLabel}>总时长</span>
+                  <span className={styles.statValue}>{formatMinutes(snapshot?.totalMinutes)}</span>
+                </div>
+                <div className={styles.statCell}>
+                  <span className={styles.statLabel}>游戏数</span>
+                  <span className={styles.statValue}>{snapshot?.gameCount ?? 0}</span>
+                </div>
+              </div>
+              {recent ? (
+                <p className={styles.statFoot}>
+                  最近游玩 <span>{recent.name}</span>
+                </p>
+              ) : null}
+            </section>
 
             <div className={styles.dots} role="tablist" aria-label="切换游戏">
-              {PLAYSTATION_DEMO_GAMES.map((game, index) => (
+              {games.map((game, index) => (
                 <button
                   key={game.id}
                   type="button"
                   role="tab"
                   aria-selected={index === activeIndex}
-                  aria-label={game.title}
+                  aria-label={game.name}
                   className={`${styles.dot} ${index === activeIndex ? styles.dotActive : ""}`}
                   onClick={() => setActiveIndex(index)}
                 />

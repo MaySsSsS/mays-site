@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { NINTENDO_DEMO_GAMES } from "@/lib/demo-games";
+import { formatMinutes, nintendoImage, useSocialSnapshot } from "@/lib/social-client";
 
 import styles from "@/styles/game/nintendoHome.module.css";
 
@@ -144,9 +144,12 @@ const DOCK_ITEMS = [
  * 所有图标只做视觉复刻，不承载真实功能。
  */
 export function NintendoHome() {
+  const { snapshot, loading, error } = useSocialSnapshot("nintendo");
   const [gameIndex, setGameIndex] = useState(0);
-  const total = NINTENDO_DEMO_GAMES.length;
-  const activeGame = NINTENDO_DEMO_GAMES[gameIndex];
+
+  const games = snapshot?.games ?? [];
+  const total = games.length;
+  const activeGame = total > 0 ? games[Math.min(gameIndex, total - 1)] : null;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -167,20 +170,28 @@ export function NintendoHome() {
     <div className={styles.home}>
       <div className={styles.stage}>
         <div className={styles.shelf} role="group" aria-label="游戏">
-          {NINTENDO_DEMO_GAMES.map((game, index) => (
-            <button
-              key={game.id}
-              type="button"
-              className={`${styles.tile} ${index === gameIndex ? styles.tileActive : ""}`}
-              onClick={() => setGameIndex(index)}
-              aria-pressed={index === gameIndex}
-              aria-label={game.title}
-            >
-              {/* 演示封面为本地静态图，尺寸由 CSS 控制 */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={game.cover} alt="" draggable={false} />
-            </button>
-          ))}
+          {total > 0
+            ? games.map((game, index) => (
+                <button
+                  key={game.id}
+                  type="button"
+                  className={`${styles.tile} ${index === gameIndex ? styles.tileActive : ""}`}
+                  onClick={() => setGameIndex(index)}
+                  aria-pressed={index === gameIndex}
+                  aria-label={game.name}
+                >
+                  {game.imageUrl ? (
+                    // Nintendo 的封面来自官方 CDN，取 512px 缩略图
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={nintendoImage(game.imageUrl) ?? ""} alt="" draggable={false} />
+                  ) : (
+                    <span className={styles.tileFallback}>{game.name.slice(0, 1)}</span>
+                  )}
+                </button>
+              ))
+            : Array.from({ length: loading ? 6 : 1 }, (_, index) => (
+                <span key={index} className={styles.emptySlot} aria-hidden="true" />
+              ))}
         </div>
       </div>
 
@@ -206,20 +217,20 @@ export function NintendoHome() {
 
       {activeGame ? (
         <div className={styles.info}>
-          <span className={styles.infoCover}>
-            {/* 演示封面为本地静态图，尺寸由 CSS 控制 */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={activeGame.cover} alt="" draggable={false} />
-          </span>
-          <span className={styles.infoText}>
-            <span className={styles.infoTitle}>{activeGame.title}</span>
-            <span className={styles.infoHint}>
-              <span className={styles.keycap}>A</span>
-              Start
+          {activeGame.imageUrl ? (
+            <span className={styles.infoCover}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={nintendoImage(activeGame.imageUrl, 128) ?? ""} alt="" draggable={false} />
             </span>
+          ) : null}
+          <span className={styles.infoText}>
+            <span className={styles.infoTitle}>{activeGame.name}</span>
+            <span className={styles.infoHint}>{formatMinutes(activeGame.minutes)}</span>
           </span>
         </div>
       ) : null}
+
+      {error ? <p className={styles.notice}>暂时读不到游玩记录：{error}</p> : null}
 
       <footer className={styles.footer}>
         <ConsoleGlyph />

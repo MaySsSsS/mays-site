@@ -637,3 +637,47 @@
     display: none;
   }
 }
+
+/* 数据加载中的卡片占位 */
+.cardPlaceholder {
+  width: clamp(86px, 8vw, 115px);
+  height: clamp(50px, 4.6vw, 65px);
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  flex: none;
+}
+
+/* 选中游戏的名称与时长 */
+.gameTitle {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  color: #f4f7ff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.gameMeta {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: rgba(226, 235, 255, 0.76);
+  letter-spacing: 0.04em;
+}
+
+.statFoot {
+  margin: 12px 0 0;
+  font-size: 0.74rem;
+  color: rgba(226, 235, 255, 0.62);
+}
+
+.statFoot span {
+  color: #eef4ff;
+}
+
+.notice {
+  margin: 10px 0 0;
+  font-size: 0.72rem;
+  color: rgba(255, 190, 190, 0.85);
+}

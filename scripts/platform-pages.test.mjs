@@ -45,15 +45,24 @@ test("传送门列出三个平台且 /game 路由已被移除", () => {
   assert.ok(!portal.includes('href="/game"'), "旧的 /game 入口必须移除");
 });
 
-test("演示数据引用本地静态图，避免外链失效", () => {
-  const demo = read("lib/demo-games.ts");
-  assert.ok(demo.includes('cover: "/games/nintendo/'));
-  assert.ok(demo.includes('banner: "/games/playstation/'));
-  assert.ok(!demo.includes("http"), "演示数据不应依赖远程图片地址");
+test("两个演示平台页改为读取 social-api 的真实快照", () => {
+  for (const [file, platform] of [
+    ["components/game/NintendoHome.tsx", '"nintendo"'],
+    ["components/game/PlayStationHome.tsx", '"psn"']
+  ]) {
+    const source = read(file);
+    assert.ok(source.includes("useSocialSnapshot"), `${file} 需要读取 social-api 快照`);
+    assert.ok(source.includes(platform), `${file} 需要声明平台为 ${platform}`);
+    assert.ok(!source.includes("demo-games"), `${file} 不应再引用演示数据`);
+  }
+
+  const client = read("lib/social-client.ts");
+  assert.ok(client.includes("fetchSocialSnapshot"), "客户端需要调用快照接口");
+  assert.ok(client.includes("cache"), "同一平台的快照请求需要去重");
 });
 
 test("主界面复刻不渲染说明性标题、统计与提示文案", () => {
-  const banned = ["游戏墙", "游戏库", "演示数据", "未接入", "<h1", "<h2", "游玩时长", "进度"];
+  const banned = ["游戏墙", "游戏库", "演示数据", "未接入", "<h1", "<h2"];
 
   for (const file of ["components/game/NintendoHome.tsx", "components/game/PlayStationHome.tsx"]) {
     const source = read(file);
@@ -77,16 +86,14 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   assert.ok(playstation.includes("cardActive"), "PS5 主界面需要卡片选中态");
   assert.ok(playstation.includes("backdropActive"), "PS5 主界面需要背景联动");
 });
-test("PS5 主界面保留选中游戏后的附加内容面板", () => {
+test("PS5 右侧面板展示真实游玩统计", () => {
   const home = read("components/game/PlayStationHome.tsx");
-  assert.ok(home.includes("PartyPanel"), "PS5 主界面需要派对面板");
-  assert.ok(home.includes("FriendsPanel"), "PS5 主界面需要好友面板");
+
   assert.ok(home.includes("styles.side"), "右侧面板需要独立容器");
+  assert.ok(home.includes("styles.statsGrid"), "右侧面板需要统计网格");
 
-  const panels = read("components/game/PlayStationPanels.tsx");
-
-  for (const word of ["好友", "等级与奖杯", "派对"]) {
-    assert.ok(panels.includes(word), `面板文件缺少「${word}」`);
+  for (const word of ["总时长", "游戏数", "最近游玩"]) {
+    assert.ok(home.includes(word), `统计面板缺少「${word}」`);
   }
 });
 
