@@ -45,8 +45,13 @@ test("PSN 时长取自 playDuration，任天堂取自 NSO PlayLog", () => {
   assert.ok(nintendo.includes("api-lp1.znc.srv.nintendo.net"), "任天堂后端是 coral（api-lp1.znc）");
   assert.ok(nintendo.includes("totalPlayTime"), "PlayLog 用 totalPlayTime 累计分钟");
   assert.ok(znca.includes("hash_method"), "登录 NSO 需要 f 参数（hash_method）");
-  assert.ok(znca.includes("X-znca-Client-Version"), "znca 服务要求客户端版本头");
-  assert.ok(znca.includes("ZNCA_API_URL"), "f 参数服务地址要可配置");
+  assert.ok(znca.includes("client_credentials"), "znca 服务要用 OAuth client_credentials 换令牌");
+  assert.ok(znca.includes("api/oauth/token"), "令牌从 nxapi-auth 的 token 端点换");
+  assert.ok(znca.includes("/encrypt-request"), "请求体要走 znca 加密接口");
+  assert.ok(znca.includes("/decrypt-response"), "响应要走 znca 解密接口");
+  assert.ok(nintendo.includes("encryptCoralRequest"), "coral 请求必须加密后再发");
+  assert.ok(nintendo.includes("decryptCoralResponse"), "coral 响应必须解密后再解析");
+  assert.ok(read("workers/social-api/src/collect.ts").includes("ZNCA_API_URL"), "znca 服务地址要可配置");
   assert.ok(!nintendo.includes("X-Moon"), "不能再用家长控制接口");
   assert.ok(!parse.includes("Moon"), "parse 里不要残留 moon 聚合");
 });

@@ -15,9 +15,14 @@ import type { Env, Platform, PlatformState, PlatformStatus, PsnTokens } from "./
 
 export const PLATFORMS: Platform[] = ["psn", "nintendo"];
 
-/** `f` 参数服务地址：默认用公共服，自建时用 ZNCA_API_URL 覆盖。 */
+/** znca 服务与 OAuth 客户端配置：默认用公共实例，自行部署时用环境变量覆盖。 */
 export function zncaConfig(env: Env): ZncaConfig {
-  return { url: env.ZNCA_API_URL, apiKey: env.ZNCA_API_KEY };
+  return {
+    url: env.ZNCA_API_URL,
+    authUrl: env.ZNCA_AUTH_URL,
+    clientId: env.ZNCA_AUTH_CLIENT_ID,
+    apiKey: env.ZNCA_API_KEY,
+  };
 }
 
 interface NintendoCredential {

@@ -49,9 +49,13 @@ export interface Env {
   /** 凭证加密密钥：32 字节随机值的 base64（44 字符） */
   TOKEN_ENC_KEY?: string;
   CORS_ORIGIN?: string;
-  /** `f` 参数服务地址（默认公共 nxapi-znca-api，自建时覆盖） */
+  /** znca 服务地址（默认公共实例，自建时覆盖） */
   ZNCA_API_URL?: string;
-  /** `f` 参数服务的访问令牌（我们自己的部署需要时用） */
+  /** nxapi-auth 地址（默认公共实例） */
+  ZNCA_AUTH_URL?: string;
+  /** OAuth 客户端 id（默认用我们注册的 public 客户端） */
+  ZNCA_AUTH_CLIENT_ID?: string;
+  /** 直接指定访问令牌时使用，跳过 client_credentials */
   ZNCA_API_KEY?: string;
   /** 只在调试时设置：输出更详细的日志 */
   DEBUG?: string;

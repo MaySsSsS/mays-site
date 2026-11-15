@@ -1,6 +1,13 @@
 import { SocialApiError } from "./psn.js";
 import type { SocialGame, SocialSnapshot } from "./types.js";
-import { fetchZncaF, probeZnca, type ZncaConfig, type ZncaProbe } from "./znca.js";
+import {
+  decryptCoralResponse,
+  encryptCoralRequest,
+  fetchZncaF,
+  probeZnca,
+  type ZncaConfig,
+  type ZncaProbe,
+} from "./znca.js";
 
 const ACCOUNT_TOKEN_URL = "https://accounts.nintendo.com/connect/1.0.0/api/token";
 const SESSION_TOKEN_URL = "https://accounts.nintendo.com/connect/1.0.0/api/session_token";
@@ -118,32 +125,41 @@ interface CoralResponse<T> {
   result?: T;
 }
 
-/** NSO 后端统一是 POST + {parameter} 包一层，成功要求 status === 0。 */
+/**
+ * NSO 后端统一是 POST + {parameter} 包一层，成功要求 status === 0。
+ * 2025 年 6 月起请求体必须先经 znca 服务加密、响应回来要先解密。
+ */
 async function coralPost<T>(
+  config: ZncaConfig,
   path: string,
   parameter: unknown,
   accessToken: string | null,
 ): Promise<T> {
+  const url = `${ZNC_URL}${path}`;
+  const encrypted = await encryptCoralRequest(config, url, accessToken, JSON.stringify({ parameter }));
+
   const headers: Record<string, string> = {
-    "Content-Type": "application/json; charset=utf-8",
-    Accept: "application/json",
-    "Accept-Language": "en-GB",
-    "User-Agent": USER_AGENT,
     "X-Platform": ZNCA_PLATFORM,
     "X-ProductVersion": ZNCA_VERSION,
+    "Content-Type": "application/octet-stream",
+    Accept: "application/octet-stream,application/json",
+    "Accept-Language": "en-GB",
+    "User-Agent": USER_AGENT,
     Pragma: "no-cache",
     "Cache-Control": "no-cache",
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  const response = await fetch(`${ZNC_URL}${path}`, {
+  const response = await fetch(url, {
     method: "POST",
     headers,
-    body: JSON.stringify({ parameter }),
+    body: encrypted,
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) await fail(`任天堂 ${path}`, response);
 
-  const data = (await response.json()) as CoralResponse<T>;
+  const plaintext = await decryptCoralResponse(config, new Uint8Array(await response.arrayBuffer()));
+  const data = JSON.parse(plaintext) as CoralResponse<T>;
   if (typeof data.status === "number" && data.status !== 0) {
     throw new SocialApiError(
       `任天堂 ${path} 返回 status ${data.status}`,
@@ -173,6 +189,7 @@ export async function coralLogin(
 ): Promise<CoralSession> {
   const f = await fetchZncaF(zncaConfig, idToken, naId);
   const credential = await coralPost<CoralCredential>(
+    zncaConfig,
     "/v4/Account/Login",
     {
       naIdToken: idToken,
@@ -199,8 +216,13 @@ interface PlayLogGame {
 }
 
 /** 历史游玩记录：主机本地记录，覆盖所有玩过的游戏（不依赖家长控制）。 */
-export async function playLogGames(accessToken: string, nsaId: string): Promise<SocialGame[]> {
+export async function playLogGames(
+  config: ZncaConfig,
+  accessToken: string,
+  nsaId: string,
+): Promise<SocialGame[]> {
   const games = await coralPost<PlayLogGame[]>(
+    config,
     "/v4/User/PlayLog/Show",
     { nsaId },
     accessToken,
@@ -219,11 +241,11 @@ export async function playLogGames(accessToken: string, nsaId: string): Promise<
     .sort((a, b) => b.minutes - a.minutes);
 }
 
-async function fetchCoralUser(accessToken: string): Promise<CoralUser | null> {
+async function fetchCoralUser(config: ZncaConfig, accessToken: string): Promise<CoralUser | null> {
   try {
-    const self = await coralPost<CoralUser>("/v4/User/ShowSelf", {}, accessToken);
+    const self = await coralPost<CoralUser>(config, "/v4/User/ShowSelf", {}, accessToken);
     if (!self.id) return self;
-    return await coralPost<CoralUser>("/v3/User/Show", { id: self.id }, accessToken);
+    return await coralPost<CoralUser>(config, "/v3/User/Show", { id: self.id }, accessToken);
   } catch {
     // 头像拿不到不影响时长数据，静默降级
     return null;
@@ -245,8 +267,8 @@ export async function nintendoSnapshot(
   const nsaId = session.user.nsaId;
   if (!nsaId) throw new SocialApiError("任天堂登录没有返回 nsaId", "needs_relogin");
 
-  const games = await playLogGames(session.accessToken, nsaId);
-  const coralUser = await fetchCoralUser(session.accessToken);
+  const games = await playLogGames(zncaConfig, session.accessToken, nsaId);
+  const coralUser = await fetchCoralUser(zncaConfig, session.accessToken);
   const totalMinutes = games.reduce((sum, game) => sum + game.minutes, 0);
 
   return {
@@ -313,7 +335,7 @@ export async function nintendoDiagnostics(
     coral: { ok: false },
     playLog: { count: 0, totalMinutes: 0, sample: [] },
     idTokenClaims: readIdTokenClaims(tokens.idToken),
-    zncaProbes: await probeZnca(zncaConfig, tokens.idToken, account.id ?? ""),
+    zncaProbes: await probeZnca(zncaConfig),
   };
 
   try {
@@ -325,7 +347,7 @@ export async function nintendoDiagnostics(
     );
     result.coral = { ok: true, nsaId: session.user.nsaId };
     if (session.user.nsaId) {
-      const games = await playLogGames(session.accessToken, session.user.nsaId);
+      const games = await playLogGames(zncaConfig, session.accessToken, session.user.nsaId);
       result.playLog = {
         count: games.length,
         totalMinutes: games.reduce((sum, game) => sum + game.minutes, 0),
