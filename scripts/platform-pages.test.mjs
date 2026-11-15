@@ -93,7 +93,15 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   assert.ok(
     /\.tileName\s*\{[^}]*bottom:\s*calc\(100%/.test(nintendoCss),
     "游戏名字要定位在图标正上方",
+  );  assert.ok(
+    /\.shelf\s*\{[^}]*--tile:/.test(nintendoCss),
+    "图标行要定义共用尺寸变量，骨架与真实图标一致",
   );
+  assert.ok(
+    /\.emptySlot\s*\{[^}]*width:\s*var\(--tile\)/.test(nintendoCss),
+    "骨架占位要和真实图标同尺寸",
+  );
+
 
   const playstation = read("components/game/PlayStationHome.tsx");
   assert.ok(playstation.includes("styles.rail"), "PS5 主界面需要顶部游戏卡片行");

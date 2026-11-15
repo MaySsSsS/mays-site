@@ -24,6 +24,8 @@
 }
 
 .shelf {
+  /* 真实图标与骨架占位共用同一个尺寸变量，加载前后不会跳 */
+  --tile: clamp(168px, 22vw, 320px);
   display: flex;
   align-items: center;
   gap: clamp(12px, 1.4vw, 20px);
@@ -40,7 +42,7 @@
 .tile {
   position: relative;
   flex: none;
-  width: clamp(168px, 22vw, 320px);
+  width: var(--tile);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -329,8 +331,8 @@
     padding: 56px 0 64px;
   }
 
-  .tile {
-    width: clamp(140px, 38vw, 190px);
+  .shelf {
+    --tile: clamp(140px, 38vw, 190px);
   }
 
   .dock {
@@ -390,11 +392,11 @@
     }
 /* 数据加载中的空槽位 */
 .emptySlot {
-  width: clamp(148px, 16.5vw, 232px);
+  width: var(--tile);
   aspect-ratio: 1;
-  border-radius: 9px;
-  border: 2px solid rgba(0, 0, 0, 0.06);
-  background: linear-gradient(160deg, #f7f7f7, #e6e6e6);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #f4f4f4, #e4e4e4);
+  box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.35);
   flex: none;
 }
 
