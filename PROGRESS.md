@@ -2,6 +2,14 @@
 
 > 每次会话结束前必须更新。新会话开始时首先读取此文件。
 
+### 2026-11-15（任天堂全量历史）
+
+- 发现 NSO `PlayLog` 只返回**最近 20 款**（任天堂官方就是 20 条上限），王國之淚等旧作被挤出窗口。
+- 改用 Nintendo Store App 的 Play Activity（`app-api.znej.nintendo.com/api/v2.0/users/me/play_histories`）拉全量历史：`workers/social-api/src/nintendo.ts` 新增 `storePlayGames()`（按标题合并多平台时长），`PlayLog` 降为兜底。
+- 两种任天堂客户端各签一种 session token：NSO（`71b963c1b7b6d119`，管 coral/头像/PlayLog）与 Store（`5c38e31cd085304b`，管全量历史），凭证以 JSON 存 D1，`/api/link/nintendo` 支持分别提交。
+- `scripts/link-account.mjs` 新增 `nintendo-store` 子命令。
+- 结果：50 款、817 小时（原 20 款 / 320 小时），王國之淚 101 小时回归。
+
 ## 当前状态
 
 - 2026-11-15（social-api 自定义域名）：平台页在浏览器里报 `GET https://mays-social-api.mays.workers.dev/api/snapshot/nintendo net::ERR_CONNECTION_CLOSED`——`*.workers.dev` 在国内会被中途掐断（同一台机器 curl 也时通时断）。修法：`workers/social-api/wrangler.toml` 增加 `[[routes]] pattern = "social.linkmays.com" custom_domain = true` 并重新部署（wrangler 自动建 DNS 记录与证书）；`lib/social-api.ts` 的默认地址改成 `https://social.linkmays.com`（`NEXT_PUBLIC_SOCIAL_API_URL` 仍可覆盖），`scripts/link-account.mjs` 同步；`lib/social-client.ts` 加一次 600ms 重试（国内握手偶发断连）。线上验证：`https://social.linkmays.com/api/snapshot/{psn,nintendo}` 200 且带正确的 `access-control-allow-origin: https://linkmays.com`，浏览器里两个平台页都能拿到真实数据。前端重新构建并部署（版本 `8f60ce01-9954-4d1a-8461-b897b48195d7`）。

@@ -17,6 +17,13 @@ const NSO_CLIENT_ID = "71b963c1b7b6d119";
 /** 家长控制（znma）客户端：只用于兜底，现有 D1 里的 session_token 是它签发的 */
 const ZNMA_CLIENT_ID = "54789befb391a838";
 const ZNC_URL = "https://api-lp1.znc.srv.nintendo.net";
+/**
+ * My Nintendo / Nintendo Store App 客户端。
+ * 只有它签发的令牌能读 Play Activity 全量历史（NSO 的 PlayLog 只保留最近 20 款）。
+ */
+export const STORE_CLIENT_ID = "5c38e31cd085304b";
+const STORE_APP_URL = "https://app-api.znej.nintendo.com";
+const STORE_DEFAULT_LOCALE = "en-GB";
 const ZNCA_VERSION = "3.6.0";
 const ZNCA_PLATFORM = "Android";
 const ZNCA_PLATFORM_VERSION = "12";
@@ -215,6 +222,15 @@ interface PlayLogGame {
   firstPlayedAt?: number;
 }
 
+/** 原始 PlayLog：不做任何过滤，诊断「某款游戏为什么没出现」时用。 */
+export async function playLogRaw(
+  config: ZncaConfig,
+  accessToken: string,
+  nsaId: string,
+): Promise<PlayLogGame[]> {
+  return coralPost<PlayLogGame[]>(config, "/v4/User/PlayLog/Show", { nsaId }, accessToken);
+}
+
 /** 历史游玩记录：主机本地记录，覆盖所有玩过的游戏（不依赖家长控制）。 */
 export async function playLogGames(
   config: ZncaConfig,
@@ -241,6 +257,112 @@ export async function playLogGames(
     .sort((a, b) => b.minutes - a.minutes);
 }
 
+interface StoreTitle {
+  titleId?: string;
+  titleName?: string;
+  platform?: string;
+  deviceType?: string;
+  imageUrl?: string;
+  firstPlayedAt?: string;
+  lastPlayedAt?: string;
+  totalPlayedDays?: number;
+  totalPlayedMinutes?: number;
+}
+
+interface StorePlayHistory {
+  playHistories?: StoreTitle[];
+  recentPlayHistories?: unknown[];
+  lastUpdatedAt?: string;
+}
+
+interface StoreTokens {
+  clientId: string;
+  accessToken: string;
+  idToken: string;
+}
+
+/** session_token → Store 客户端（My Nintendo）的短效令牌。 */
+export async function storeTokens(sessionToken: string): Promise<StoreTokens> {
+  const response = await fetch(ACCOUNT_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: STORE_CLIENT_ID,
+      session_token: sessionToken,
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer-session-token",
+    }).toString(),
+  });
+  if (!response.ok) await fail("任天堂换取 Store 令牌失败", response);
+  const data = (await response.json()) as { access_token?: string; id_token?: string };
+  const accessToken = data.access_token ?? data.id_token;
+  if (!accessToken) throw new SocialApiError("任天堂 Store 没有返回令牌", "retryable");
+  return { clientId: STORE_CLIENT_ID, accessToken, idToken: data.id_token ?? accessToken };
+}
+
+/** 读 Play Activity 全量历史；网关认不出 access_token 时会接受 id_token，故重试一次。 */
+async function fetchStoreHistory(tokens: StoreTokens, locale: string): Promise<StorePlayHistory> {
+  const attempt = async (bearer: string): Promise<StorePlayHistory> => {
+    const response = await fetch(`${STORE_APP_URL}/api/v2.0/users/me/play_histories`, {
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        // 缺这个头网关直接 400，且没有默认值
+        "Gentry-Locale": locale,
+        "User-Agent": USER_AGENT,
+      },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) await fail("任天堂读取 Store 游玩记录失败", response);
+    return (await response.json()) as StorePlayHistory;
+  };
+
+  try {
+    return await attempt(tokens.accessToken);
+  } catch (error) {
+    if (tokens.idToken === tokens.accessToken) throw error;
+    return attempt(tokens.idToken);
+  }
+}
+
+/**
+ * 全量历史游玩记录（Nintendo Store App 的 Play Activity）。
+ * 同一款游戏在多个平台出现时按标题合并分钟数：页面要的是「这款游戏一共玩了多久」。
+ */
+export async function storePlayGames(
+  sessionToken: string,
+  locale: string = STORE_DEFAULT_LOCALE,
+): Promise<SocialGame[]> {
+  const tokens = await storeTokens(sessionToken);
+  const history = await fetchStoreHistory(tokens, locale);
+  const merged = new Map<string, { title: StoreTitle; minutes: number; lastPlayedAt: string | null }>();
+
+  for (const title of history.playHistories ?? []) {
+    const name = title.titleName?.trim();
+    const minutes = Math.round(title.totalPlayedMinutes ?? 0);
+    if (!name || minutes <= 0) continue;
+    const key = name.toLowerCase();
+    const existing = merged.get(key);
+    if (existing) {
+      existing.minutes += minutes;
+      if ((title.lastPlayedAt ?? "") > (existing.lastPlayedAt ?? "")) {
+        existing.lastPlayedAt = title.lastPlayedAt ?? existing.lastPlayedAt;
+      }
+      continue;
+    }
+    merged.set(key, { title, minutes, lastPlayedAt: title.lastPlayedAt ?? null });
+  }
+
+  return [...merged.entries()]
+    .map(([key, entry]) => ({
+      id: entry.title.titleId ? `${entry.title.titleId}-${key}` : key,
+      name: entry.title.titleName?.trim() ?? key,
+      imageUrl: entry.title.imageUrl || null,
+      bannerUrl: null,
+      minutes: entry.minutes,
+      lastPlayedAt: entry.lastPlayedAt,
+    }))
+    .sort((a, b) => b.minutes - a.minutes);
+}
+
 async function fetchCoralUser(config: ZncaConfig, accessToken: string): Promise<CoralUser | null> {
   try {
     const self = await coralPost<CoralUser>(config, "/v4/User/ShowSelf", {}, accessToken);
@@ -252,23 +374,65 @@ async function fetchCoralUser(config: ZncaConfig, accessToken: string): Promise<
   }
 }
 
+/** 任天堂可能存在的两种 session token：客户端不同，能做的事也不同。 */
+export interface NintendoSessions {
+  /** NSO 客户端（71b963c1b7b6d119）签发：coral 登录、PlayLog 与头像用 */
+  nsoSessionToken?: string;
+  /** Nintendo Store 客户端（5c38e31cd085304b）签发：Play Activity 全量历史用 */
+  storeSessionToken?: string;
+}
+
 export async function nintendoSnapshot(
-  sessionToken: string,
+  sessions: NintendoSessions,
   zncaConfig: ZncaConfig,
 ): Promise<SocialSnapshot> {
-  const tokens = await nintendoIdTokens(sessionToken);
-  const account = await fetchAccountUser(tokens.accessToken);
-  const session = await coralLogin(
-    tokens.idToken,
-    zncaConfig,
-    account.id ?? "",
-    account.language ?? "en-GB",
-  );
-  const nsaId = session.user.nsaId;
-  if (!nsaId) throw new SocialApiError("任天堂登录没有返回 nsaId", "needs_relogin");
+  if (!sessions.nsoSessionToken && !sessions.storeSessionToken) {
+    throw new SocialApiError("任天堂还没绑定", "needs_relogin");
+  }
 
-  const games = await playLogGames(zncaConfig, session.accessToken, nsaId);
-  const coralUser = await fetchCoralUser(zncaConfig, session.accessToken);
+  // 账号资料：两种客户端的 access_token 都能读 accounts /users/me
+  const nsoTokens = sessions.nsoSessionToken
+    ? await nintendoIdTokens(sessions.nsoSessionToken)
+    : null;
+  const accountTokens = nsoTokens ?? (await storeTokens(sessions.storeSessionToken!));
+  const account = await fetchAccountUser(accountTokens.accessToken);
+  const locale = account.language ?? STORE_DEFAULT_LOCALE;
+
+  // coral 会话（登录取头像，也是 PlayLog 兜底的前提）。coral 只认 NSO 的 id_token。
+  let coralSession: CoralSession | null = null;
+  if (nsoTokens) {
+    try {
+      coralSession = await coralLogin(nsoTokens.idToken, zncaConfig, account.id ?? "", locale);
+    } catch {
+      coralSession = null;
+    }
+  }
+
+  // 首选：Store App 的全量历史（含 Switch 1/2、3DS、Wii U）
+  let games: SocialGame[] | null = null;
+  if (sessions.storeSessionToken) {
+    try {
+      games = await storePlayGames(sessions.storeSessionToken, locale);
+    } catch {
+      games = null;
+    }
+  }
+
+  // 兜底：NSO PlayLog（只保留最近 20 款）
+  if ((!games || games.length === 0) && coralSession) {
+    const nsaId = coralSession.user.nsaId;
+    if (nsaId) {
+      games = await playLogGames(zncaConfig, coralSession.accessToken, nsaId);
+    }
+  }
+
+  if (!games) throw new SocialApiError("读不到任天堂游玩记录", "retryable");
+
+  let coralUser: CoralUser | null = null;
+  if (coralSession) {
+    coralUser = await fetchCoralUser(zncaConfig, coralSession.accessToken);
+  }
+
   const totalMinutes = games.reduce((sum, game) => sum + game.minutes, 0);
 
   return {
@@ -291,7 +455,9 @@ export interface NintendoDiagnostics {
   naId: string | null;
   nickname: string | null;
   coral: { ok: boolean; nsaId?: string; error?: string };
-  playLog: { count: number; totalMinutes: number; sample: string[] };
+  playLog: { count: number; totalMinutes: number; sample: string[]; raw: string[] };
+  /** Nintendo Store App 的全量 Play Activity（首选数据源） */
+  store: { ok: boolean; count: number; totalMinutes: number; sample: string[]; error?: string };
   /** id_token 的声明（不含令牌本身），用于确认换出来的令牌对不对 */
   idTokenClaims: { aud: string | null; iss: string | null; exp: number | null; sub: string | null };
   /** 把 f 服务的几种请求形态都打一遍的结果 */
@@ -323,24 +489,50 @@ function readIdTokenClaims(idToken: string): NintendoDiagnostics["idTokenClaims"
 }
 
 export async function nintendoDiagnostics(
-  sessionToken: string,
+  sessions: NintendoSessions,
   zncaConfig: ZncaConfig,
 ): Promise<NintendoDiagnostics> {
-  const tokens = await nintendoIdTokens(sessionToken);
+  const nsoTokens = sessions.nsoSessionToken
+    ? await nintendoIdTokens(sessions.nsoSessionToken)
+    : null;
+  const tokens = nsoTokens ?? (await storeTokens(sessions.storeSessionToken!));
   const account = await fetchAccountUser(tokens.accessToken);
   const result: NintendoDiagnostics = {
     clientId: tokens.clientId,
     naId: account.id ?? null,
     nickname: account.nickname ?? null,
     coral: { ok: false },
-    playLog: { count: 0, totalMinutes: 0, sample: [] },
+    playLog: { count: 0, totalMinutes: 0, sample: [], raw: [] },
+    store: { ok: false, count: 0, totalMinutes: 0, sample: [] },
     idTokenClaims: readIdTokenClaims(tokens.idToken),
     zncaProbes: await probeZnca(zncaConfig),
   };
 
   try {
+    if (!sessions.storeSessionToken) {
+      throw new SocialApiError("没有 Store 客户端 token：全量历史读不到，只能给最近 20 款", "fatal");
+    }
+    const storeGames = await storePlayGames(sessions.storeSessionToken, account.language ?? STORE_DEFAULT_LOCALE);
+    result.store = {
+      ok: true,
+      count: storeGames.length,
+      totalMinutes: storeGames.reduce((sum, game) => sum + game.minutes, 0),
+      sample: storeGames.slice(0, 5).map((game) => `${game.name} ${game.minutes}m`),
+    };
+  } catch (error) {
+    result.store = {
+      ok: false,
+      count: 0,
+      totalMinutes: 0,
+      sample: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  try {
+    if (!nsoTokens) throw new SocialApiError("没有 NSO 客户端 token，coral 无法登录", "fatal");
     const session = await coralLogin(
-      tokens.idToken,
+      nsoTokens.idToken,
       zncaConfig,
       account.id ?? "",
       account.language ?? "en-GB",
@@ -348,10 +540,15 @@ export async function nintendoDiagnostics(
     result.coral = { ok: true, nsaId: session.user.nsaId };
     if (session.user.nsaId) {
       const games = await playLogGames(zncaConfig, session.accessToken, session.user.nsaId);
+      const raw = await playLogRaw(zncaConfig, session.accessToken, session.user.nsaId);
       result.playLog = {
         count: games.length,
         totalMinutes: games.reduce((sum, game) => sum + game.minutes, 0),
         sample: games.slice(0, 5).map((game) => `${game.name} ${game.minutes}m`),
+        raw: raw.map(
+          (game) =>
+            `${game.name ?? "(无标题)"} | play=${game.totalPlayTime ?? 0} | first=${game.firstPlayedAt ?? 0}`,
+        ),
       };
     }
   } catch (error) {

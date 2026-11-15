@@ -1,6 +1,6 @@
 import { collect, collectAll, linkNintendo, linkPsn, PLATFORMS, unlink, zncaConfig } from "./collect.js";
 import { readCredential, readSnapshot, readStatus } from "./db.js";
-import { nintendoDiagnostics, nintendoExchangeSessionToken } from "./nintendo.js";
+import { nintendoDiagnostics, nintendoExchangeSessionToken, STORE_CLIENT_ID } from "./nintendo.js";
 import { decryptJson } from "./crypto.js";
 import { ensureSchema } from "./schema.js";
 import type { Env, Platform, PlatformStatus } from "./types.js";
@@ -97,14 +97,18 @@ async function handleLink(env: Env, request: Request, platform: Platform): Promi
     const status = await linkPsn(env, npsso);
     return json(env, request, { ok: status.state === "ok", status });
   }
-  // 登录页交回的是 session_token_code + PKCE verifier；直接给 sessionToken 也支持（便于手工导入）
-  let sessionToken = typeof body.sessionToken === "string" ? body.sessionToken.trim() : "";
-  if (!sessionToken) {
-    const code = typeof body.sessionTokenCode === "string" ? body.sessionTokenCode : "";
-    const verifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
-    if (code.length < 8 || verifier.length < 32) {
-      return json(env, request, { error: "缺少 sessionToken 或 sessionTokenCode + codeVerifier" }, { status: 400 });
-    }
+  // 登录页交回的是 session_token_code + PKCE verifier；直接给 sessionToken 也支持（便于手工导入）。
+  // 两种客户端各签一种 token：NSO 的（喂 coral/头像）与 Store 的（喂全量历史）。
+  const direct = typeof body.sessionToken === "string" ? body.sessionToken.trim() : "";
+  const directStore = typeof body.storeSessionToken === "string" ? body.storeSessionToken.trim() : "";
+  const code = typeof body.sessionTokenCode === "string" ? body.sessionTokenCode : "";
+  const verifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
+  const storeCode = typeof body.storeSessionTokenCode === "string" ? body.storeSessionTokenCode : "";
+  const storeVerifier = typeof body.storeCodeVerifier === "string" ? body.storeCodeVerifier : "";
+
+  let sessionToken = direct;
+  let storeSessionToken = directStore;
+  if (!sessionToken && code && verifier) {
     try {
       sessionToken = await nintendoExchangeSessionToken(code, verifier);
     } catch (error) {
@@ -112,7 +116,23 @@ async function handleLink(env: Env, request: Request, platform: Platform): Promi
       return json(env, request, { error: message }, { status: 400 });
     }
   }
-  const status = await linkNintendo(env, sessionToken);
+  if (!storeSessionToken && storeCode && storeVerifier) {
+    try {
+      storeSessionToken = await nintendoExchangeSessionToken(storeCode, storeVerifier, STORE_CLIENT_ID);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return json(env, request, { error: message }, { status: 400 });
+    }
+  }
+  if (!sessionToken && !storeSessionToken) {
+    return json(
+      env,
+      request,
+      { error: "缺少 sessionToken(Code) 或 storeSessionToken(Code) + codeVerifier" },
+      { status: 400 },
+    );
+  }
+  const status = await linkNintendo(env, { sessionToken, storeSessionToken });
   return json(env, request, { ok: status.state === "ok", status });
 }
 
@@ -121,11 +141,18 @@ async function handleNintendoDebug(env: Env, request: Request): Promise<Response
   if (!credential) return json(env, request, { error: "任天堂还没绑定" }, { status: 404 });
   if (!env.TOKEN_ENC_KEY) return json(env, request, { error: "缺少 TOKEN_ENC_KEY" }, { status: 500 });
   try {
-    const { sessionToken } = await decryptJson<{ sessionToken: string }>(env.TOKEN_ENC_KEY, {
-      ciphertext: credential.ciphertext,
-      iv: credential.iv,
-    });
-    return json(env, request, await nintendoDiagnostics(sessionToken, zncaConfig(env)));
+    const stored = await decryptJson<{ sessionToken?: string; storeSessionToken?: string }>(
+      env.TOKEN_ENC_KEY,
+      { ciphertext: credential.ciphertext, iv: credential.iv },
+    );
+    return json(
+      env,
+      request,
+      await nintendoDiagnostics(
+        { nsoSessionToken: stored.sessionToken, storeSessionToken: stored.storeSessionToken },
+        zncaConfig(env),
+      ),
+    );
   } catch (error) {
     const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     return json(env, request, { error: "诊断失败", message }, { status: 200 });

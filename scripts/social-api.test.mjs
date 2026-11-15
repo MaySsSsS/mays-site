@@ -41,7 +41,11 @@ test("PSN 时长取自 playDuration，任天堂取自 NSO PlayLog", () => {
   const parse = read("workers/social-api/src/parse.ts");
   assert.ok(psn.includes("gamelist/v2/users/me/titles"), "PSN 游戏列表端点");
   assert.ok(psn.includes("playDuration"), "PSN 用 playDuration 算时长");
-  assert.ok(nintendo.includes("/v4/User/PlayLog/Show"), "任天堂历史数据走 NSO PlayLog");
+  assert.ok(nintendo.includes("/v4/User/PlayLog/Show"), "任天堂历史数据保留 NSO PlayLog 作为兜底");
+  assert.ok(nintendo.includes("app-api.znej.nintendo.com"), "全量历史走 Nintendo Store 的 Play Activity 接口");
+  assert.ok(nintendo.includes("/api/v2.0/users/me/play_histories"), "Store 游玩记录端点");
+  assert.ok(nintendo.includes("Gentry-Locale"), "Store 接口必须带 Gentry-Locale，缺了直接 400");
+  assert.ok(nintendo.includes("5c38e31cd085304b"), "Store 客户端 id 与 NSO 不同");
   assert.ok(nintendo.includes("api-lp1.znc.srv.nintendo.net"), "任天堂后端是 coral（api-lp1.znc）");
   assert.ok(nintendo.includes("totalPlayTime"), "PlayLog 用 totalPlayTime 累计分钟");
   assert.ok(znca.includes("hash_method"), "登录 NSO 需要 f 参数（hash_method）");
@@ -88,8 +92,10 @@ test("绑定走本地 CLI，站点里没有绑定页", () => {
   const script = read("scripts/link-account.mjs");
   assert.ok(script.includes("session_token_code_challenge_method"), "任天堂要走 PKCE");
   assert.ok(script.includes('"S256"'), "PKCE 用 S256");
-  assert.ok(script.includes("71b963c1b7b6d119"), "任天堂登录要用 NSO 客户端（PlayLog 只认它）");
-  assert.ok(script.includes("npf71b963c1b7b6d119://auth"), "回调必须是 NSO 客户端的 scheme");
+  assert.ok(script.includes("71b963c1b7b6d119"), "任天堂登录要用 NSO 客户端（coral/头像只认它）");
+  assert.ok(script.includes("5c38e31cd085304b"), "全量历史要再登一次 Store 客户端");
+  assert.ok(script.includes("storeSessionTokenCode"), "Store 客户端的回调要单独提交");
+  assert.ok(script.includes("npf${clientId}://auth"), "回调 scheme 由客户端 id 决定（npf<client>://auth）");
   assert.ok(!script.includes("moonDailySummary"), "不要再要家长控制 scope");
   assert.match(script, /stateMatch\[1\] !== state/, "回调必须校验 state");
   assert.ok(script.includes("process.env.ADMIN_TOKEN"), "令牌只从环境变量读");

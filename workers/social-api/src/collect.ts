@@ -26,7 +26,10 @@ export function zncaConfig(env: Env): ZncaConfig {
 }
 
 interface NintendoCredential {
-  sessionToken: string;
+  /** NSO 客户端的 session token（coral 登录、头像、PlayLog 兜底） */
+  sessionToken?: string;
+  /** Nintendo Store 客户端的 session token（Play Activity 全量历史） */
+  storeSessionToken?: string;
 }
 
 function nowIso(): string {
@@ -70,9 +73,31 @@ export async function linkPsn(env: Env, npsso: string): Promise<PlatformStatus> 
   return collect(env, "psn");
 }
 
-/** 任天堂的 session_token 有效期很长，直接落库，access_token 每次现取。 */
-export async function linkNintendo(env: Env, sessionToken: string): Promise<PlatformStatus> {
-  const credential: NintendoCredential = { sessionToken: sessionToken.trim() };
+/**
+ * 任天堂的 session_token 有效期很长，直接落库，access_token 每次现取。
+ * 两种客户端分别签一种 token：NSO 的管头像/PlayLog，Store 的管全量历史。
+ * 只传其中一个时，另一个沿用库里已有的值。
+ */
+export async function linkNintendo(
+  env: Env,
+  input: { sessionToken?: string; storeSessionToken?: string },
+): Promise<PlatformStatus> {
+  const existing = await readCredential(env.SOCIAL_DB, "nintendo");
+  let stored: NintendoCredential = {};
+  if (existing) {
+    try {
+      stored = await decryptJson<NintendoCredential>(encryptionKey(env), existing);
+    } catch {
+      stored = {};
+    }
+  }
+  const credential: NintendoCredential = {
+    sessionToken: input.sessionToken?.trim() || stored.sessionToken,
+    storeSessionToken: input.storeSessionToken?.trim() || stored.storeSessionToken,
+  };
+  if (!credential.sessionToken && !credential.storeSessionToken) {
+    throw new SocialApiError("任天堂缺少 session token", "needs_relogin");
+  }
   const payload = await encryptJson(encryptionKey(env), credential);
   await writeCredential(env.SOCIAL_DB, "nintendo", payload.ciphertext, payload.iv);
   return collect(env, "nintendo");
@@ -104,7 +129,10 @@ export async function collect(env: Env, platform: Platform): Promise<PlatformSta
       await writeSnapshot(env.SOCIAL_DB, snapshot);
     } else {
       const stored = await decryptJson<NintendoCredential>(encryptionKey(env), row);
-      const snapshot = await nintendoSnapshot(stored.sessionToken, zncaConfig(env));
+      const snapshot = await nintendoSnapshot(
+        { nsoSessionToken: stored.sessionToken, storeSessionToken: stored.storeSessionToken },
+        zncaConfig(env),
+      );
       await writeSnapshot(env.SOCIAL_DB, snapshot);
     }
     return recordStatus(env, platform, "ok", null);
