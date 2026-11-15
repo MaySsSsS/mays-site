@@ -93,8 +93,10 @@
   align-items: flex-start;
   gap: var(--tile-gap);
   /* 高度按「放大后的图标 + 下方名称」预留，避免 scale 溢出被裁掉 */
-  min-height: calc(var(--tile) * var(--tile-scale) + 2.8rem);
-  padding: 0 var(--rail-inset) 0;
+  min-height: calc(var(--rail-top) + var(--tile) * var(--tile-scale) + 2.8rem);
+  /* 顶部留出描边与光晕的空间：overflow 会把画在盒子外的边框裁掉 */
+  --rail-top: 8px;
+  padding: var(--rail-top) var(--rail-inset) 0;
   margin-bottom: clamp(6px, 1.4vh, 16px);
   overflow-x: auto;
   overflow-y: hidden;
@@ -166,7 +168,7 @@
 /* 名称跟在放大后的图标右侧下方（left 由组件按当前索引算） */
 .tileLabel {
   position: absolute;
-  top: calc(var(--tile) + 10px);
+  top: calc(var(--rail-top) + var(--tile) + 10px);
   max-width: 26ch;
   overflow: hidden;
   white-space: nowrap;
@@ -188,7 +190,7 @@
 /* 没数据时的占位文案，位置与名称对齐 */
 .tileEmpty {
   position: absolute;
-  top: calc(var(--tile) + 10px);
+  top: calc(var(--rail-top) + var(--tile) + 10px);
   left: var(--rail-inset);
   font-size: 0.9rem;
   color: rgba(226, 235, 255, 0.66);
