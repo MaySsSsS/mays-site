@@ -85,6 +85,8 @@
   --rail-pad: clamp(20px, 2.8vw, 40px);
   /* 轨道左内边距 = 基础留白 + 选中图标向左外扩的那一半（名称标签也用这个基准） */
   --rail-inset: calc(var(--rail-pad) + var(--tile) * var(--tile-grow-ratio));
+  /* 选中放大后向两侧溢出的半个身位，用来让左右邻居让位 */
+  --tile-shift: calc(var(--tile) * (var(--tile-scale) - 1) / 2);
 
   position: relative;
   display: flex;
@@ -117,17 +119,19 @@
   cursor: pointer;
   transform-origin: 50% 0;
   will-change: transform;
+  /* --card-offset 由组件按「相对选中项的位置」给出，让位也是纯 transform */
+  transform: translateX(var(--card-offset, 0px)) scale(1);
   transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .card:hover:not(.cardActive) {
-  transform: scale(1.06);
+  transform: translateX(var(--card-offset, 0px)) scale(1.06);
 }
 
 .cardActive,
 .cardActive:hover {
   z-index: 3;
-  transform: scale(var(--tile-scale));
+  transform: translateX(var(--card-offset, 0px)) scale(var(--tile-scale));
 }
 
 .cardArt {
@@ -138,13 +142,16 @@
   background-color: rgba(255, 255, 255, 0.06);
   background-position: center;
   background-size: cover;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 2px 10px rgba(0, 0, 0, 0.45);
   transition: box-shadow 200ms ease;
 }
 
 .cardActive .cardArt {
   box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.95),
+    0 0 0 1px rgba(255, 255, 255, 0.98),
+    0 0 0 4px rgba(255, 255, 255, 0.32),
     0 14px 34px rgba(0, 0, 0, 0.55);
 }
 
@@ -159,7 +166,7 @@
 /* 名称跟在放大后的图标右侧下方（left 由组件按当前索引算） */
 .tileLabel {
   position: absolute;
-  top: calc(var(--tile) * var(--tile-scale) + 12px);
+  top: calc(var(--tile) + 10px);
   max-width: 26ch;
   overflow: hidden;
   white-space: nowrap;
@@ -181,7 +188,7 @@
 /* 没数据时的占位文案，位置与名称对齐 */
 .tileEmpty {
   position: absolute;
-  top: calc(var(--tile) * var(--tile-scale) + 12px);
+  top: calc(var(--tile) + 10px);
   left: var(--rail-inset);
   font-size: 0.9rem;
   color: rgba(226, 235, 255, 0.66);

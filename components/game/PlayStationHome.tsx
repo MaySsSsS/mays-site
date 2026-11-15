@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import { formatMinutes, useSocialSnapshot } from "@/lib/social-client";
 
@@ -59,12 +59,20 @@ export function PlayStationHome() {
           {total > 0
             ? games.map((game, index) => {
                 const selected = index === activeIndex;
+                // 选中的图标放大后会向两侧各溢出半个身位：用位移让左右邻居各让开，避免互相遮挡
+                const offset =
+                  index < activeIndex
+                    ? "calc(var(--tile-shift) * -1)"
+                    : index > activeIndex
+                      ? "var(--tile-shift)"
+                      : "0px";
 
                 return (
                   <button
                     key={game.id}
                     type="button"
                     className={`${styles.card} ${selected ? styles.cardActive : ""}`}
+                    style={{ "--card-offset": offset } as CSSProperties}
                     onClick={() => setActiveIndex(index)}
                     aria-pressed={selected}
                     aria-label={game.name}
@@ -84,7 +92,7 @@ export function PlayStationHome() {
             <span
               className={styles.tileLabel}
               style={{
-                left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) + var(--tile) * (1 + var(--tile-scale)) / 2)`,
+                left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) + var(--tile) + var(--tile-gap) + var(--tile-shift))`,
               }}
             >
               {active.name}
