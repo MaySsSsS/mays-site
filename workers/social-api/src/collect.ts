@@ -112,6 +112,19 @@ export async function unlink(env: Env, platform: Platform): Promise<PlatformStat
  * 采集一个平台。失败时**保留上一份快照**，只把状态标记成 needs_relogin / error：
  * 网络抖动或限流不该让页面变成空白。
  */
+/** 诊断用：读出 PSN 凭据并刷新一次 access_token。 */
+export async function psnAccessToken(env: Env): Promise<string> {
+  const credential = await readCredential(env.SOCIAL_DB, "psn");
+  if (!credential || !env.TOKEN_ENC_KEY) throw new SocialApiError("PSN 未绑定或缺少 TOKEN_ENC_KEY", "fatal");
+  const stored = await decryptJson<{ refreshToken?: string }>(env.TOKEN_ENC_KEY, {
+    ciphertext: credential.ciphertext,
+    iv: credential.iv,
+  });
+  if (!stored?.refreshToken) throw new SocialApiError("PSN 凭据缺少 refresh_token", "fatal");
+  const tokens = await psnRefresh(stored.refreshToken);
+  return tokens.accessToken;
+}
+
 export async function collect(env: Env, platform: Platform): Promise<PlatformStatus> {
   await ensureSchema(env.SOCIAL_DB);
   const row = await readCredential(env.SOCIAL_DB, platform);

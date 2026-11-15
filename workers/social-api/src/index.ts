@@ -1,6 +1,7 @@
-import { collect, collectAll, linkNintendo, linkPsn, PLATFORMS, unlink, zncaConfig } from "./collect.js";
+import { collect, collectAll, linkNintendo, linkPsn, PLATFORMS, psnAccessToken, unlink, zncaConfig } from "./collect.js";
 import { readCredential, readSnapshot, readStatus } from "./db.js";
 import { nintendoDiagnostics, nintendoExchangeSessionToken, STORE_CLIENT_ID } from "./nintendo.js";
+import { psnTrophyDetailProbe, psnTrophyProbe } from "./psn.js";
 import { decryptJson } from "./crypto.js";
 import { ensureSchema } from "./schema.js";
 import type { Env, Platform, PlatformStatus } from "./types.js";
@@ -210,6 +211,21 @@ export default {
     if (path === "/api/debug/nintendo" && request.method === "GET") {
       if (!isAdmin(env, request)) return json(env, request, { error: "未授权" }, { status: 401 });
       return handleNintendoDebug(env, request);
+    }
+
+    if (path === "/api/debug/psn-trophies" && request.method === "GET") {
+      if (!isAdmin(env, request)) return json(env, request, { error: "未授权" }, { status: 401 });
+      try {
+        const token = await psnAccessToken(env);
+        const trophyTitleId = url.searchParams.get("id");
+        const result = trophyTitleId
+          ? await psnTrophyDetailProbe(token, trophyTitleId)
+          : await psnTrophyProbe(token);
+        return json(env, request, { ok: true, ...result });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json(env, request, { ok: false, error: message }, { status: 502 });
+      }
     }
 
     if (path === "/api/collect" && request.method === "POST") {

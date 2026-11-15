@@ -201,3 +201,80 @@ export async function psnSnapshot(accessToken: string): Promise<SocialSnapshot> 
     generatedAt: new Date().toISOString(),
   };
 }
+
+
+interface PsnTrophyTitle {
+  npCommunicationId?: string;
+  trophyTitleName?: string;
+  trophyTitlePlatform?: string;
+  trophyTitleIconUrl?: string;
+  progress?: number;
+  definedTrophies?: { bronze?: number; silver?: number; gold?: number; platinum?: number };
+  earnedTrophies?: { bronze?: number; silver?: number; gold?: number; platinum?: number };
+}
+
+/** 诊断用：确认当前 access_token 能不能读到奖杯（含完成度与金银铜白数量）。 */
+export async function psnTrophyProbe(accessToken: string): Promise<Record<string, unknown>> {
+  const data = await psnGet(accessToken, "/trophy/v1/users/me/trophyTitles?limit=50");
+  const titles = ((data.trophyTitles as PsnTrophyTitle[] | undefined) ?? []).map((title) => ({
+    id: title.npCommunicationId ?? null,
+    name: title.trophyTitleName ?? null,
+    platform: title.trophyTitlePlatform ?? null,
+    progress: title.progress ?? null,
+    defined: title.definedTrophies ?? null,
+    earned: title.earnedTrophies ?? null,
+  }));
+  const totalDefined = titles.reduce((sum, t) => sum + (t.defined?.bronze ?? 0) + (t.defined?.silver ?? 0) + (t.defined?.gold ?? 0) + (t.defined?.platinum ?? 0), 0);
+  const totalEarned = titles.reduce((sum, t) => sum + (t.earned?.bronze ?? 0) + (t.earned?.silver ?? 0) + (t.earned?.gold ?? 0) + (t.earned?.platinum ?? 0), 0);
+  return { count: titles.length, totalTitles: Number(data.totalItemCount ?? titles.length), totalDefined, totalEarned, titles, sample: titles.slice(0, 6) };
+}
+
+interface PsnTrophyDefinition {
+  trophyId?: number;
+  trophyType?: string;
+  trophyName?: string;
+  trophyDetail?: string;
+  trophyHidden?: boolean;
+  trophyEarnedRate?: string;
+}
+
+interface PsnTrophyEarned {
+  trophyId?: number;
+  trophyType?: string;
+  earned?: boolean;
+  earnedDateTime?: string;
+}
+
+/** 诊断用：看单个游戏的奖杯明细（定义 + 已获得 + 获得时间）。 */
+export async function psnTrophyDetailProbe(
+  accessToken: string,
+  npCommunicationId: string,
+): Promise<Record<string, unknown>> {
+  const defined = await psnGet(
+    accessToken,
+    `/trophy/v1/npCommunicationIds/${npCommunicationId}/trophyGroups/all/trophies`,
+  );
+  const earned = await psnGet(
+    accessToken,
+    `/trophy/v1/users/me/npCommunicationIds/${npCommunicationId}/trophyGroups/all/trophies`,
+  );
+  const list = (defined.trophies as PsnTrophyDefinition[] | undefined) ?? [];
+  const mine = ((earned.trophies as PsnTrophyEarned[] | undefined) ?? []).filter((item) => item.earned);
+  return {
+    npCommunicationId,
+    definedCount: list.length,
+    earnedCount: mine.length,
+    definitions: list.slice(0, 5).map((item) => ({
+      id: item.trophyId ?? null,
+      type: item.trophyType ?? null,
+      name: item.trophyName ?? null,
+      detail: item.trophyDetail?.slice(0, 90) ?? null,
+      earnedRate: item.trophyEarnedRate ?? null,
+    })),
+    earned: mine.slice(0, 5).map((item) => ({
+      id: item.trophyId ?? null,
+      type: item.trophyType ?? null,
+      at: item.earnedDateTime ?? null,
+    })),
+  };
+}
