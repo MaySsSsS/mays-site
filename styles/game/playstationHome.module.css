@@ -18,15 +18,14 @@
   background-position: center;
   background-size: cover;
   opacity: 0;
-  transform: scale(1.04);
-  transition:
-    opacity 700ms ease,
-    transform 1100ms ease;
+  /* 固定缩放，不做动画：整屏背景图每帧重采样是切换掉帧的主因 */
+  transform: scale(1.02);
+  transition: opacity 620ms ease;
+  will-change: opacity;
 }
 
 .backdropActive {
   opacity: 1;
-  transform: scale(1);
 }
 
 /* 左暗右透 + 底部压暗，两层叠加（与参考实现的叠法一致） */
@@ -59,7 +58,6 @@
     color-mix(in srgb, var(--ps-accent) 24%, transparent) 0%,
     transparent 58%
   );
-  transition: background 600ms ease;
 }
 
 .content {
@@ -72,11 +70,22 @@
 
 /* 顶部游戏卡片行：选中卡片放大并上浮 */
 .rail {
+  --card-w: clamp(150px, 14.5vw, 208px);
+  --card-h: clamp(88px, 8.4vw, 117px);
+  --card-gap: 10px;
+  /* 非选中卡片按这个比例缩小；缩小的那部分用负边距吃掉，视觉间距保持 --card-gap */
+  --card-scale: 0.62;
+  /* 1 - --card-scale，写死成数字，避免 calc 里做数字减法（兼容性更稳） */
+  --card-shrink-ratio: 0.38;
+  --rail-pad: clamp(20px, 2.8vw, 40px);
+
   display: flex;
   align-items: flex-end;
-  gap: 10px;
-  padding: 34px clamp(20px, 2.8vw, 40px) 6px;
+  gap: 0;
+  /* 左右多留出「卡片放大时向外扩出的那一半」，最边上的卡片放大后也不会贴住屏幕 */
+  padding: 38px calc(var(--rail-pad) + var(--card-w) * var(--card-shrink-ratio) / 2) 6px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -86,8 +95,12 @@
 
 .card {
   flex: 0 0 auto;
-  width: clamp(96px, 9.2vw, 132px);
-  height: clamp(56px, 5.4vw, 74px);
+  position: relative;
+  z-index: 1;
+  width: var(--card-w);
+  height: var(--card-h);
+  /* 布局盒子永远是「选中尺寸」，缩小的部分用负边距收回，切换时零重排 */
+  margin-inline: calc((var(--card-gap) - var(--card-w) * var(--card-shrink-ratio)) / 2);
   padding: 0;
   border: 2px solid rgba(255, 255, 255, 0.15);
   border-radius: 10px;
@@ -95,12 +108,12 @@
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   overflow: hidden;
   cursor: pointer;
+  transform: scale(var(--card-scale));
+  transform-origin: 50% 100%;
+  will-change: transform;
   transition:
-    width 320ms cubic-bezier(0.4, 0, 0.2, 1),
-    height 320ms cubic-bezier(0.4, 0, 0.2, 1),
-    transform 320ms cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 240ms ease,
-    box-shadow 320ms ease;
+    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    border-color 200ms ease;
 }
 
 .cardArt {
@@ -112,16 +125,15 @@
 }
 
 .card:hover {
-  transform: translateY(-3px) scale(1.04);
+  transform: scale(calc(var(--card-scale) + 0.02)) translateY(-2px);
   border-color: rgba(0, 112, 209, 0.85);
   box-shadow: 0 8px 24px rgba(0, 112, 209, 0.45);
 }
 
 .cardActive,
 .cardActive:hover {
-  width: clamp(150px, 14.5vw, 208px);
-  height: clamp(88px, 8.4vw, 117px);
-  transform: translateY(-6px);
+  z-index: 2;
+  transform: scale(1) translateY(-6px);
   border-color: rgba(255, 255, 255, 0.9);
   box-shadow:
     0 4px 24px rgba(0, 0, 0, 0.7),
@@ -178,15 +190,12 @@
 }
 
 @media (max-width: 720px) {
-  .card {
-    width: 72px;
-    height: 42px;
-  }
-
-  .cardActive,
-  .cardActive:hover {
-    width: 112px;
-    height: 66px;
+  .rail {
+    --card-w: 112px;
+    --card-h: 66px;
+    --card-gap: 8px;
+    --card-scale: 0.6;
+    --card-shrink-ratio: 0.4;
   }
 
   .info {
@@ -209,7 +218,7 @@
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.15);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(14px);
 }
 
 .panelHead {
