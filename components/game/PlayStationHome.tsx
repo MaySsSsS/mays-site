@@ -127,11 +127,11 @@ export function PlayStationHome() {
               <div className={styles.statsGrid}>
                 <div className={styles.statCell}>
                   <span className={styles.statLabel}>总时长</span>
-                  <span className={styles.statValue}>{formatMinutes(snapshot?.totalMinutes)}</span>
+                  <span className={styles.statValue}>{loading ? "—" : formatMinutes(snapshot?.totalMinutes)}</span>
                 </div>
                 <div className={styles.statCell}>
                   <span className={styles.statLabel}>游戏数</span>
-                  <span className={styles.statValue}>{snapshot?.gameCount ?? 0}</span>
+                  <span className={styles.statValue}>{loading ? "—" : (snapshot?.gameCount ?? 0)}</span>
                 </div>
               </div>
               {recent ? (
