@@ -187,6 +187,9 @@ export function NintendoHome() {
                   ) : (
                     <span className={styles.tileFallback}>{game.name.slice(0, 1)}</span>
                   )}
+                  {index === gameIndex ? (
+                    <span className={styles.tileName}>{game.name}</span>
+                  ) : null}
                 </button>
               ))
             : Array.from({ length: loading ? 6 : 1 }, (_, index) => (
@@ -224,7 +227,6 @@ export function NintendoHome() {
             </span>
           ) : null}
           <span className={styles.infoText}>
-            <span className={styles.infoTitle}>{activeGame.name}</span>
             <span className={styles.infoHint}>{formatMinutes(activeGame.minutes)}</span>
           </span>
         </div>

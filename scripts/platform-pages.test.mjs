@@ -79,7 +79,21 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   assert.ok(!nintendo.includes("keycap"), "Switch 主界面不要保留无法实现的键位提示");
   assert.ok(nintendo.includes("tileActive"), "Switch 主界面需要选中态");
   assert.ok(nintendo.includes("styles.info"), "Switch 主界面需要选中游戏的浮层信息");
-  assert.ok(nintendo.includes("infoTitle"), "Switch 浮层信息需要显示游戏名");
+  assert.ok(nintendo.includes("styles.tileName"), "选中游戏的名字要显示在图标上方");
+
+  const nintendoCss = read("styles/game/nintendoHome.module.css");
+  assert.ok(
+    nintendoCss.includes(".tileActive::after"),
+    "选中态要用图标之外的彩色描边（与底部工具栏一致）",
+  );
+  assert.ok(
+    nintendoCss.includes("inset: -6px"),
+    "描边要在图标边框之外，不能靠缩小图标腾位置",
+  );
+  assert.ok(
+    /\.tileName\s*\{[^}]*bottom:\s*calc\(100%/.test(nintendoCss),
+    "游戏名字要定位在图标正上方",
+  );
 
   const playstation = read("components/game/PlayStationHome.tsx");
   assert.ok(playstation.includes("styles.rail"), "PS5 主界面需要顶部游戏卡片行");

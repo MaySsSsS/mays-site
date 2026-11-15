@@ -27,7 +27,8 @@
   display: flex;
   align-items: center;
   gap: clamp(12px, 1.4vw, 20px);
-  padding: 0 clamp(16px, 2.4vw, 44px);
+  /* 上面留出「选中名字 + 外描边」的空间：overflow 会在 padding box 处裁剪 */
+  padding: 46px clamp(16px, 2.4vw, 44px) 14px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -41,36 +42,79 @@
   flex: none;
   width: clamp(168px, 22vw, 320px);
   aspect-ratio: 1;
-  padding: 2px;
+  padding: 0;
   border: 0;
   border-radius: 12px;
   background: transparent;
   cursor: pointer;
-  transition: padding 200ms ease;
 }
 
 .tile img {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
   box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.55);
 }
 
-.tile:hover {
-  padding: 4px;
+/* 选中的彩色描边画在图标**外面**，不占用图标本身的尺寸 */
+.tile::after {
+  position: absolute;
+  inset: -6px;
+  padding: 3px;
+  border-radius: 18px;
+  background: conic-gradient(
+    from var(--ring-angle),
+    #448af9 0%,
+    #e0b8ff 20%,
+    #fddae8 40%,
+    #0378eb 60%,
+    #ade4ed 80%,
+    #448af9 100%
+  );
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
 }
 
-.tileActive {
-  padding: 4px;
+.tile:hover::after {
+  opacity: 0.55;
+}
+
+.tileActive::after {
+  opacity: 1;
+  animation: ringSpin 4s linear infinite;
 }
 
 .tileActive img {
-  box-shadow:
-    0 0 0 4px #ffffff,
-    0 0 0 5px rgba(15, 23, 42, 0.08),
-    0 16px 32px -18px rgba(15, 23, 42, 0.45);
+  box-shadow: 0 16px 32px -18px rgba(15, 23, 42, 0.45);
+}
+
+.tileName {
+  position: absolute;
+  bottom: calc(100% + 18px);
+  left: 50%;
+  max-width: min(46ch, 78vw);
+  overflow: hidden;
+  color: #2b62c4;
+  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .dock {
@@ -238,14 +282,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.infoTitle {
-  color: #262626;
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
 }
 
 .infoHint {
