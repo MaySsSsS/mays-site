@@ -1,7 +1,7 @@
 /** social-api Worker 的只读客户端：平台页读账号快照用。绑定走 scripts/link-account.mjs。 */
 
 export const SOCIAL_API_URL =
-  process.env.NEXT_PUBLIC_SOCIAL_API_URL ?? "https://mays-social-api.mays.workers.dev";
+  process.env.NEXT_PUBLIC_SOCIAL_API_URL ?? "https://social.linkmays.com";
 
 export type SocialPlatform = "psn" | "nintendo";
 

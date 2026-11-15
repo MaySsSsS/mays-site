@@ -11,12 +11,27 @@ import { fetchSocialSnapshot, type SocialPlatform, type SocialSnapshot } from "@
  * （见 PROGRESS 里 1101 那次的结论），所以在客户端取数，页面本身保持静态。
  */
 const cache = new Map<SocialPlatform, Promise<SocialSnapshot | null>>();
+const RETRY_DELAY_MS = 600;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** 国内网络对自定义域名的握手也会偶发断连，失败一次后隔 600ms 再试一次。 */
+async function fetchWithRetry(platform: SocialPlatform): Promise<SocialSnapshot | null> {
+  try {
+    return await fetchSocialSnapshot(platform);
+  } catch {
+    await sleep(RETRY_DELAY_MS);
+    return fetchSocialSnapshot(platform);
+  }
+}
 
 function load(platform: SocialPlatform): Promise<SocialSnapshot | null> {
   const cached = cache.get(platform);
   if (cached) return cached;
 
-  const pending = fetchSocialSnapshot(platform).catch((error: unknown) => {
+  const pending = fetchWithRetry(platform).catch((error: unknown) => {
     cache.delete(platform);
     throw error;
   });

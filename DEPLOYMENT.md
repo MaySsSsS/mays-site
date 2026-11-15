@@ -44,6 +44,8 @@ npm run typecheck                        # 每个 Worker 各自独立 tsconfig
 gh workflow run deploy-workers.yml -f worker=social-api
 ```
 
+`social-api` 绑定自定义域名 `social.linkmays.com`（`wrangler.toml` 里 `[[routes]] custom_domain = true`）：`*.workers.dev` 在国内经常被中途掐断（浏览器报 `ERR_CONNECTION_CLOSED`），平台页取数统一走这个自有域名。前端默认值在 `lib/social-api.ts`，可用 `NEXT_PUBLIC_SOCIAL_API_URL` 覆盖。
+
 账号绑定只在终端做，站点里没有任何绑定页面（`/games/link` 不存在）：
 
 ```bash

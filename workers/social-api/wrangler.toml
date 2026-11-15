@@ -22,3 +22,8 @@ enabled = true
 # 每天 4 次：PSN / 任天堂都不需要更频繁
 [triggers]
 crons = ["0 2,8,14,20 * * *"]
+
+# 自定义域名：workers.dev 在国内经常被掐（ERR_CONNECTION_CLOSED），走自己的 zone 更稳
+[[routes]]
+pattern = "social.linkmays.com"
+custom_domain = true

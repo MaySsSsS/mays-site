@@ -11,7 +11,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 
-const API_URL = process.env.SOCIAL_API_URL ?? "https://mays-social-api.mays.workers.dev";
+const API_URL = process.env.SOCIAL_API_URL ?? "https://social.linkmays.com";
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN ?? "";
 
 // NSO 客户端的 scope（PlayLog 属于 NSO，不是家长控制）；历史数据只走这一条路。
