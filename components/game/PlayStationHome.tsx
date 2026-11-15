@@ -90,14 +90,14 @@ export function PlayStationHome() {
 
           {active ? (
             <span
-              className={styles.tileLabel}
+              className={`${styles.tileLabel} ${activeIndex >= total - 2 ? styles.tileLabelEnd : ""}`}
               style={
-                // 默认落在放大图标右邻图标的下方；靠近末尾时右侧没有足够的图标空间，
-                // 名称会跑出可视区，于是改成与放大图标左边缘对齐、并挪到放大图标下方。
+                // 默认落在放大图标右邻图标的下方；靠近末尾时右侧没有图标了，
+                // 名称改为贴着放大图标的左边缘向左排（右对齐），不使用省略号。
                 activeIndex >= total - 2
                   ? {
-                      left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) - var(--tile-shift))`,
-                      top: `calc(var(--rail-top) + var(--tile) * var(--tile-scale) + 10px)`,
+                      left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) - var(--tile-gap) - var(--tile-shift))`,
+                      transform: "translateX(-100%)",
                     }
                   : {
                       left: `calc(var(--rail-inset) + ${activeIndex} * (var(--tile) + var(--tile-gap)) + var(--tile) + var(--tile-gap) + var(--tile-shift))`,

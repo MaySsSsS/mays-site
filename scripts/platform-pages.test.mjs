@@ -109,6 +109,10 @@ test("主界面保留游戏机本体结构：图标行与选中态", () => {
   assert.ok(playstation.includes("backdropActive"), "PS5 主界面需要背景联动");
   assert.ok(!playstation.includes("开始游玩"), "PS5 主界面不要保留无法实现的启动按钮");
   assert.ok(!playstation.includes("styles.more"), "PS5 主界面不要保留无法实现的更多按钮");
+
+  const psCss = read("styles/game/playstationHome.module.css");
+  assert.ok(!/text-overflow:\s*ellipsis/.test(psCss), "标题与时长不能被省略号截断");
+  assert.ok(psCss.includes(".tileLabelEnd"), "末尾图标的名称要排在放大图标左侧");
 });
 test("PS5 右侧面板展示真实游玩统计", () => {
   const home = read("components/game/PlayStationHome.tsx");
