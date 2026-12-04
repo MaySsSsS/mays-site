@@ -13,13 +13,18 @@ import {
   IMAGE_TARGET_FORMATS,
   clampImageQuality,
   createOutputFileNames,
+  estimateOutputSize,
   evaluateIncomingImages,
   formatFileSize,
+  formatFileSizeRange,
   formatMegapixels,
+  formatSizeChangeSummary,
   getIncomingRejectionMessage,
+  getSizeChangeSummary,
   getTargetFormat,
   getZipFileName,
-  type ImageTargetFormat
+  type ImageTargetFormat,
+  type SizeChangeSummary
 } from "@/lib/image-converter";
 import styles from "@/styles/tools/image-converter.module.css";
 
@@ -364,6 +369,103 @@ export function ImageConverter() {
     capabilities[targetFormat];
   const progressPercent =
     progress.total > 0 ? (progress.completed / progress.total) * 100 : 0;
+  const actualOutputBytes = items.reduce(
+    (total, item) => (hasOutput(item) ? total + item.outputBlob.size : total),
+    0
+  );
+  const hasRemainingOutput = items.some(
+    (item) => item.status === "waiting" || item.status === "converting"
+  );
+  const outputSizeEstimate = items.reduce(
+    (range, item) => {
+      if (hasOutput(item)) {
+        range.minBytes += item.outputBlob.size;
+        range.maxBytes += item.outputBlob.size;
+        return range;
+      }
+
+      if (item.status === "failed") {
+        return range;
+      }
+
+      const estimate = estimateOutputSize({
+        sourceSize: item.file.size,
+        sourceName: item.file.name,
+        sourceType: item.file.type,
+        width: item.width ?? 0,
+        height: item.height ?? 0,
+        targetFormat,
+        quality
+      });
+
+      range.minBytes += estimate.minBytes;
+      range.maxBytes += estimate.maxBytes;
+      return range;
+    },
+    { minBytes: 0, maxBytes: 0 }
+  );
+  const hasFinalOutput = items.length > 0 && !hasRemainingOutput && !isConverting;
+  let outputSizeTitle = "预计输出";
+  let outputSizeValue = "添加图片后显示";
+  let outputSizeHint = "选择图片和目标格式后可估算输出大小";
+
+  if (items.length > 0) {
+    outputSizeTitle = hasFinalOutput
+      ? "实际输出"
+      : doneCount > 0
+        ? "当前预计输出"
+        : "预计输出";
+    outputSizeValue =
+      hasFinalOutput && doneCount === 0
+        ? "无成功输出"
+        : hasFinalOutput
+          ? formatFileSize(actualOutputBytes)
+          : formatFileSizeRange(
+              outputSizeEstimate.minBytes,
+              outputSizeEstimate.maxBytes
+            );
+    outputSizeHint = hasFinalOutput
+      ? `源文件 ${formatFileSize(totalBytes)} · 按当前转换结果统计`
+      : `源文件 ${formatFileSize(totalBytes)} · 粗略估算，实际以转换结果为准`;
+  } else if (isCheckingFiles) {
+    outputSizeValue = "读取图片中…";
+    outputSizeHint = "正在读取图片尺寸";
+  }
+  let sizeChangeSummary: SizeChangeSummary | null = null;
+
+  if (
+    items.length > 0 &&
+    !isCheckingFiles &&
+    !(hasFinalOutput && doneCount === 0)
+  ) {
+    if (hasFinalOutput) {
+      sizeChangeSummary = getSizeChangeSummary(
+        totalBytes,
+        actualOutputBytes,
+        actualOutputBytes
+      );
+    } else {
+      const midpoint = Math.round(
+        (outputSizeEstimate.minBytes + outputSizeEstimate.maxBytes) / 2
+      );
+      sizeChangeSummary = getSizeChangeSummary(totalBytes, midpoint, midpoint);
+    }
+  }
+  const sizeChangeText = sizeChangeSummary
+    ? hasFinalOutput
+      ? `实际${formatSizeChangeSummary(sizeChangeSummary)}`
+      : sizeChangeSummary.direction === "same"
+        ? "预计大小基本不变"
+        : `预计约${formatSizeChangeSummary(sizeChangeSummary)}`
+    : null;
+  const sizeChangeClass =
+    sizeChangeSummary?.direction === "decrease"
+      ? styles.sizeChangeDown
+      : sizeChangeSummary?.direction === "increase"
+        ? styles.sizeChangeUp
+        : sizeChangeSummary?.direction === "same"
+          ? styles.sizeChangeSame
+          : styles.sizeChangeMixed;
 
   const statusText = (() => {
     if (isCheckingFiles) {
@@ -627,7 +729,6 @@ export function ImageConverter() {
       items.map((item, index) => [item.id, outputNames[index]])
     );
     const startedAt = performance.now();
-    const completedOutputs: Array<{ outputName: string; blob: Blob }> = [];
     let completed = 0;
 
     for (const item of runItems) {
@@ -680,10 +781,6 @@ export function ImageConverter() {
               : currentItem
           )
         );
-        completedOutputs.push({
-          outputName,
-          blob: result.blob
-        });
       } catch (error) {
         if (runIdRef.current !== runId) {
           break;
@@ -724,12 +821,6 @@ export function ImageConverter() {
     setProgress((current) => ({ ...current, currentName: null }));
     setElapsedMs(performance.now() - startedAt);
     setRunWasCancelled(wasCancelled);
-
-    if (items.length === 1 && completedOutputs.length === 1) {
-      const output = completedOutputs[0];
-      downloadBlob(output.outputName, output.blob);
-      setDownloadNotice("转换完成，已开始下载。");
-    }
   }
 
   function handleCancel() {
@@ -1059,6 +1150,23 @@ export function ImageConverter() {
             ) : (
               <p className={styles.qualityHint}>PNG 为无损输出，不使用质量参数。</p>
             )}
+
+            <div className={styles.estimateCard}>
+              <div className={styles.estimateHeader}>
+                <span className={styles.estimateLabel}>{outputSizeTitle}</span>
+                <div className={styles.estimateResult}>
+                  <strong className={styles.estimateValue}>{outputSizeValue}</strong>
+                  {sizeChangeText ? (
+                    <span
+                      className={`${styles.sizeChangeBadge} ${sizeChangeClass}`}
+                    >
+                      {sizeChangeText}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <span className={styles.estimateHint}>{outputSizeHint}</span>
+            </div>
 
             <div className={styles.actionStack}>
               {isConverting ? (

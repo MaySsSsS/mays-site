@@ -42,6 +42,21 @@ export const IMAGE_TARGET_FORMATS = [
 export type ImageTargetFormat = (typeof IMAGE_TARGET_FORMATS)[number]["value"];
 export type ImageTargetFormatOption = (typeof IMAGE_TARGET_FORMATS)[number];
 
+export type ImageSourceKind = "png" | "jpeg" | "webp" | "gif" | "svg" | "other";
+
+export type ImageOutputSizeEstimate = {
+  minBytes: number;
+  maxBytes: number;
+};
+
+export type SizeChangeDirection = "increase" | "decrease" | "mixed" | "same";
+
+export type SizeChangeSummary = {
+  minPercent: number;
+  maxPercent: number;
+  direction: SizeChangeDirection;
+};
+
 export type ImageFileLike = {
   name: string;
   size: number;
@@ -86,6 +101,36 @@ const UNSUPPORTED_INPUT_MIME_TYPES = new Set([
   "image/tiff"
 ]);
 
+const SOURCE_SIZE_RATIOS: Record<
+  ImageTargetFormat,
+  Partial<Record<ImageSourceKind, readonly [number, number]>>
+> = {
+  png: {
+    png: [0.8, 1.5],
+    jpeg: [0.4, 6],
+    webp: [0.5, 6]
+  },
+  jpeg: {
+    png: [0.4, 2],
+    jpeg: [0.6, 1.5],
+    webp: [0.5, 1.8]
+  },
+  webp: {
+    png: [0.3, 1.2],
+    jpeg: [0.2, 1.1],
+    webp: [0.7, 1.6]
+  }
+};
+
+const PIXEL_BYTES_PER_PIXEL: Record<
+  ImageTargetFormat,
+  readonly [number, number]
+> = {
+  png: [0.02, 1.2],
+  jpeg: [0.02, 0.6],
+  webp: [0.015, 0.6]
+};
+
 export function getTargetFormat(value: ImageTargetFormat): ImageTargetFormatOption {
   return IMAGE_TARGET_FORMATS.find((format) => format.value === value) ?? IMAGE_TARGET_FORMATS[0];
 }
@@ -93,6 +138,41 @@ export function getTargetFormat(value: ImageTargetFormat): ImageTargetFormatOpti
 export function getFileExtension(fileName: string) {
   const match = /\.([^.]+)$/.exec(fileName);
   return match?.[1]?.toLowerCase() ?? "";
+}
+
+export function getImageSourceKind(
+  fileName: string,
+  mimeType?: string
+): ImageSourceKind {
+  const extension = getFileExtension(fileName);
+  const normalizedMimeType = (mimeType ?? "").toLowerCase();
+
+  if (extension === "png" || normalizedMimeType === "image/png") {
+    return "png";
+  }
+
+  if (
+    extension === "jpg" ||
+    extension === "jpeg" ||
+    normalizedMimeType === "image/jpeg" ||
+    normalizedMimeType === "image/jpg"
+  ) {
+    return "jpeg";
+  }
+
+  if (extension === "webp" || normalizedMimeType === "image/webp") {
+    return "webp";
+  }
+
+  if (extension === "gif" || normalizedMimeType === "image/gif") {
+    return "gif";
+  }
+
+  if (extension === "svg" || normalizedMimeType === "image/svg+xml") {
+    return "svg";
+  }
+
+  return "other";
 }
 
 function getInputRejection(
@@ -229,6 +309,56 @@ export function getZipFileName(date: Date) {
   return `image-converter-${datePart}-${timePart}.zip`;
 }
 
+export function estimateOutputSize({
+  sourceSize,
+  sourceName,
+  sourceType,
+  width,
+  height,
+  targetFormat,
+  quality
+}: {
+  sourceSize: number;
+  sourceName: string;
+  sourceType?: string;
+  width: number;
+  height: number;
+  targetFormat: ImageTargetFormat;
+  quality: number;
+}): ImageOutputSizeEstimate {
+  const normalizedSourceSize = Math.max(1, sourceSize);
+  const pixels = Math.max(1, width * height);
+  const sourceKind = getImageSourceKind(sourceName, sourceType);
+  const qualityFactor =
+    targetFormat === "png"
+      ? 1
+      : 0.45 + (clampImageQuality(quality) / 100) * 0.55;
+  const ratios = SOURCE_SIZE_RATIOS[targetFormat][sourceKind];
+
+  if (ratios) {
+    return {
+      minBytes: Math.max(1, Math.round(normalizedSourceSize * ratios[0] * qualityFactor)),
+      maxBytes: Math.max(
+        1,
+        Math.round(normalizedSourceSize * ratios[1] * qualityFactor)
+      )
+    };
+  }
+
+  const bytesPerPixel = PIXEL_BYTES_PER_PIXEL[targetFormat];
+
+  return {
+    minBytes: Math.max(
+      1,
+      Math.round(pixels * bytesPerPixel[0] * qualityFactor)
+    ),
+    maxBytes: Math.max(
+      1,
+      Math.round(pixels * bytesPerPixel[1] * qualityFactor)
+    )
+  };
+}
+
 export function formatFileSize(size: number) {
   if (size < 1024) {
     return `${size} B`;
@@ -239,6 +369,92 @@ export function formatFileSize(size: number) {
   }
 
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatFileSizeRange(minBytes: number, maxBytes: number) {
+  const minimum = Math.max(0, Math.round(minBytes));
+  const maximum = Math.max(minimum, Math.round(maxBytes));
+
+  if (maximum < 1024) {
+    return minimum === maximum ? `${maximum} B` : `${minimum}–${maximum} B`;
+  }
+
+  if (maximum < 1024 * 1024) {
+    const minimumKb = Math.max(1, Math.round(minimum / 1024));
+    const maximumKb = Math.max(1, Math.round(maximum / 1024));
+    return minimumKb === maximumKb
+      ? `${maximumKb} KB`
+      : `${minimumKb}–${maximumKb} KB`;
+  }
+
+  const minimumMb = (minimum / (1024 * 1024)).toFixed(1);
+  const maximumMb = (maximum / (1024 * 1024)).toFixed(1);
+
+  if (minimum >= 1024 * 1024) {
+    return minimumMb === maximumMb
+      ? `${maximumMb} MB`
+      : `${minimumMb}–${maximumMb} MB`;
+  }
+
+  return `${formatFileSize(minimum)}–${formatFileSize(maximum)}`;
+}
+
+export function getSizeChangeSummary(
+  sourceBytes: number,
+  minOutputBytes: number,
+  maxOutputBytes: number
+): SizeChangeSummary | null {
+  if (!Number.isFinite(sourceBytes) || sourceBytes <= 0) {
+    return null;
+  }
+
+  const minPercent = Math.round(
+    ((Math.max(0, minOutputBytes) - sourceBytes) / sourceBytes) * 100
+  );
+  const maxPercent = Math.round(
+    ((Math.max(0, maxOutputBytes) - sourceBytes) / sourceBytes) * 100
+  );
+
+  if (minPercent === 0 && maxPercent === 0) {
+    return { minPercent, maxPercent, direction: "same" };
+  }
+
+  if (minPercent < 0 && maxPercent < 0) {
+    return { minPercent, maxPercent, direction: "decrease" };
+  }
+
+  if (minPercent > 0 && maxPercent > 0) {
+    return { minPercent, maxPercent, direction: "increase" };
+  }
+
+  return { minPercent, maxPercent, direction: "mixed" };
+}
+
+export function formatSizeChangeSummary(summary: SizeChangeSummary) {
+  if (summary.direction === "same") {
+    return "大小基本不变";
+  }
+
+  if (summary.direction === "decrease") {
+    const smaller = Math.abs(summary.maxPercent);
+    const larger = Math.abs(summary.minPercent);
+    return smaller === larger
+      ? `减少 ${larger}%`
+      : `减少 ${smaller}%–${larger}%`;
+  }
+
+  if (summary.direction === "increase") {
+    return summary.minPercent === summary.maxPercent
+      ? `增加 ${summary.maxPercent}%`
+      : `增加 ${summary.minPercent}%–${summary.maxPercent}%`;
+  }
+
+  const formatSigned = (value: number) =>
+    value > 0 ? `+${value}%` : `${value}%`;
+
+  return `变化 ${formatSigned(summary.minPercent)}～${formatSigned(
+    summary.maxPercent
+  )}`;
 }
 
 export function formatMegapixels(pixels: number) {

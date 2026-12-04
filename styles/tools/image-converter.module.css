@@ -569,6 +569,87 @@
   line-height: 1.55;
 }
 
+.estimateCard {
+  margin-top: 1rem;
+  border: 1px solid rgba(48, 87, 164, 0.14);
+  border-radius: 16px;
+  background: rgba(48, 87, 164, 0.06);
+  padding: 0.8rem 0.9rem;
+}
+
+.estimateHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.estimateLabel {
+  color: rgba(23, 23, 23, 0.62);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.estimateValue {
+  color: #2b4b88;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1;
+  text-align: right;
+}
+
+.estimateResult {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.sizeChangeBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 0.2rem 0.45rem;
+  white-space: nowrap;
+}
+
+.sizeChangeDown {
+  background: rgba(42, 133, 88, 0.14);
+  color: #1c5b38;
+}
+
+.sizeChangeUp {
+  background: rgba(190, 59, 46, 0.12);
+  color: #81251b;
+}
+
+.sizeChangeMixed {
+  background: rgba(48, 87, 164, 0.1);
+  color: #2b4b88;
+}
+
+.sizeChangeSame {
+  background: rgba(23, 23, 23, 0.07);
+  color: rgba(23, 23, 23, 0.62);
+}
+
+.estimateHint {
+  display: block;
+  margin-top: 0.35rem;
+  color: rgba(23, 23, 23, 0.5);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .actionStack {
   display: grid;
   gap: 0.55rem;
