@@ -18,6 +18,7 @@
     "dev:game-api": "pnpm --dir workers/game-api dev",
     "dev:photo-api": "pnpm --dir workers/photo-api dev",
     "test:idea-lab": "node --test scripts/idea-lab.test.mjs",
+    "test:image-converter": "node --test scripts/image-converter.test.mjs",
     "test:portal": "node --test scripts/portal-layout.test.mjs",
     "test:steam-assets": "node --test scripts/steam-assets.test.mjs",
     "test:social-api": "node --test scripts/social-api.test.mjs",

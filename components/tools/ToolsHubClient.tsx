@@ -81,13 +81,13 @@ export default function ToolsHubClient({
             <p className={styles.panelEyebrow}>Slate Status</p>
             <Loading
               size="small"
-              tip="Catalog aligned with 4 live modules and 1 pending slot."
+              tip="Catalog aligned with 5 live modules and 1 pending slot."
               className={styles.panelLoading}
             />
             <Divider variant="sheikah" className={styles.panelDivider} />
             <div className={styles.panelStats} aria-label="Tools overview">
               <div>
-                <span className={styles.panelStatValue}>04</span>
+                <span className={styles.panelStatValue}>05</span>
                 <span className={styles.panelStatLabel}>Online</span>
               </div>
               <div>
