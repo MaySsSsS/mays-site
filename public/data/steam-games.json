@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-25T08:21:43.784Z",
+  "lastUpdated": "2026-12-26T07:58:43.705Z",
   "player": {
     "steamid": "76561198378879040",
     "communityvisibilitystate": 3,
@@ -11,7 +11,7 @@
     "avatarfull": "https://avatars.steamstatic.com/ecb2e67480731dc02885cbad568c815cdf4e8040_full.jpg",
     "avatarhash": "ecb2e67480731dc02885cbad568c815cdf4e8040",
     "lastlogoff": 1798110742,
-    "personastate": 4,
+    "personastate": 3,
     "realname": "GTC",
     "primaryclanid": "103582791429521408",
     "timecreated": 1491720729,
@@ -1916,6 +1916,27 @@
       "playtime_2weeks": 0,
       "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1313140/f66c4b6b597a7aa70635c7ffb5ddb4b52b98d453/header_schinese.jpg?t=1786554901",
       "capsule_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1313140/ae3c95685945c3bb02f9b6a577edb4cc98f79edf/capsule_231x87_schinese.jpg?t=1786554901"
+    },
+    {
+      "appid": 1326470,
+      "name": "Sons Of The Forest",
+      "playtime_2weeks": 1,
+      "playtime_forever": 1,
+      "img_icon_url": "bd28fe592b339cff5a3eef743f31e3166c984c68",
+      "has_community_visible_stats": true,
+      "playtime_windows_forever": 1,
+      "playtime_mac_forever": 0,
+      "playtime_linux_forever": 0,
+      "playtime_deck_forever": 0,
+      "rtime_last_played": 1798261908,
+      "content_descriptorids": [
+        1,
+        2,
+        5
+      ],
+      "playtime_disconnected": 0,
+      "header_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1326470/header.jpg?t=1708624856",
+      "capsule_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1326470/capsule_231x87.jpg?t=1708624856"
     },
     {
       "appid": 1341820,
