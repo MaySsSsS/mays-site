@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-26T07:58:43.705Z",
+  "lastUpdated": "2026-12-27T07:59:03.278Z",
   "player": {
     "steamid": "76561198378879040",
     "communityvisibilitystate": 3,
@@ -10,8 +10,8 @@
     "avatarmedium": "https://avatars.steamstatic.com/ecb2e67480731dc02885cbad568c815cdf4e8040_medium.jpg",
     "avatarfull": "https://avatars.steamstatic.com/ecb2e67480731dc02885cbad568c815cdf4e8040_full.jpg",
     "avatarhash": "ecb2e67480731dc02885cbad568c815cdf4e8040",
-    "lastlogoff": 1798110742,
-    "personastate": 3,
+    "lastlogoff": 1798353117,
+    "personastate": 1,
     "realname": "GTC",
     "primaryclanid": "103582791429521408",
     "timecreated": 1491720729,
@@ -1920,15 +1920,15 @@
     {
       "appid": 1326470,
       "name": "Sons Of The Forest",
-      "playtime_2weeks": 1,
-      "playtime_forever": 1,
+      "playtime_2weeks": 194,
+      "playtime_forever": 194,
       "img_icon_url": "bd28fe592b339cff5a3eef743f31e3166c984c68",
       "has_community_visible_stats": true,
-      "playtime_windows_forever": 1,
+      "playtime_windows_forever": 194,
       "playtime_mac_forever": 0,
       "playtime_linux_forever": 0,
       "playtime_deck_forever": 0,
-      "rtime_last_played": 1798261908,
+      "rtime_last_played": 1798297903,
       "content_descriptorids": [
         1,
         2,
